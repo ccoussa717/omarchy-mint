@@ -108,6 +108,9 @@ expect "no Omarchy file fails to load" "" "quickshell log -p /usr/share/omarchy/
 expect "no migrations left, none from Arch" "" "omarchy-migrate --pending; ls ~/.local/state/omarchy/migrations | grep -vxF -f <(ls /usr/share/omarchy/migrations-ubuntu)"
 expect "up to date" "Omarchy is up to date" omarchy-update-available
 expect "pacman translator" "jq *" pacman -Q jq
+# Omarchy's menus install by Arch name. Mint has no snaps, and names Ubuntu only has as one.
+mapped="cut -f2 /usr/share/omarchy/packaging/ubuntu/pkg-map.tsv | tr ' ' '\n' | grep -vE '^(#|SKIP$|tailscale$|ubuntu_pkgs|$)' | grep -vxF -f <(cut -f1 /usr/share/omarchy/packaging/ubuntu/extras.tsv) | sort -u"
+expect "every mapped package exists on Mint" "" "$mapped | xargs apt-cache show 2>&1 >/dev/null | grep '^[EN]:'; $mapped | xargs apt-cache depends 2>/dev/null | grep -w snapd"
 expect "sshd untouched" "active" systemctl is-active ssh
 expect "login screen lists Omarchy, not plain Hyprland" "cinnamon-wayland.desktop omarchy.desktop" "ls /usr/share/wayland-sessions | xargs"
 expect "every package resolves" "" "sudo apt-get check 2>&1 | grep -iE '^E:|unmet'"
@@ -115,6 +118,7 @@ expect "first login finished" "ok active" "for _ in {1..30}; do omarchy-done che
 expect "home folder as Cinnamon left it" "$(<"$run/home-before")" "$home"
 sleep 8; screenshot omarchy
 expect "changing the theme" "0" "omarchy-theme-set catppuccin >/dev/null 2>&1; echo \$?"
+expect "terminals accept the theme" "" "foot --check-config 2>&1; ghostty +validate-config 2>&1"
 expect "no theme step failed" "" "grep -iE 'fail|not found|no such' ~/.local/state/omarchy/theme-set.log"
 
 locked="omarchy-hyprland-session-locked && echo locked || echo unlocked"
@@ -152,7 +156,7 @@ if wait_for 90 vm 'pgrep -u omarchy -x cinnamon'; then say "ok: Cinnamon still s
 sleep 12; screenshot cinnamon
 # This ssh connection keeps the user's systemd and D-Bus running between the two sessions.
 expect "Omarchy's environment does not reach Cinnamon" "" "systemctl --user show-environment | grep -E '^(HYPR|WAYLAND_DISPLAY|OZONE|QT_QPA|MOZ_ENABLE_WAYLAND|OMARCHY)'"
-expect "nothing of Omarchy keeps running in Cinnamon" "" "ps -u omarchy -o args= | grep -E '^[^ ]*(Hyprland|quickshell|owed|folio|xdg-desktop-portal-hyprland)( |$)|omarchy-system-sleep'"
+expect "nothing of Omarchy keeps running in Cinnamon" "" "ps -u omarchy -o args= | grep -E '^[^ ]*(Hyprland|quickshell|owed|folio|xdg-desktop-portal-hyprland)( |$)|omarchy-system-[s]leep'"
 
 say "uninstalling"
 vm '~/.local/share/omarchy-mint/install/ubuntu/uninstall.sh --purge-packages' >"$run/uninstall.log" 2>&1 || { say "FAIL: uninstall"; tail -5 "$run/uninstall.log"; failed=1; }

@@ -217,6 +217,12 @@ for f in icon.png icon.txt logo.svg logo.txt version VERSION; do
 done
 # The shell is written for Arch's newer Qt.
 sudo /usr/share/omarchy/bin/omarchy-ubuntu-qml-compat tree /usr/share/omarchy/shell
+# foot before 1.26 knows neither the section the themes put their colors in nor blur,
+# and drops the colors with an error.
+if dpkg --compare-versions "$(dpkg-query -W -f '${Version}' foot)" lt 1.26; then
+  sudo sed -i -e 's/^\[colors-dark\]$/[colors]/' -e '/^blur=/d' /usr/share/omarchy/default/themed/foot.ini.tpl
+  sudo sed -i "/^  glass foot\.ini /,/status=1\$/c\\  glass foot.ini '' || status=1" /usr/share/omarchy/bin/omarchy-theme-set-glass
+fi
 # Merge themes WITHOUT deleting backgrounds/intros/loops provided by omarchy-themes-* .debs
 sudo rsync -a "$REPO_ROOT/themes/" "/usr/share/omarchy/themes/"
 sudo mkdir -p /usr/share/omarchy/packaging/ubuntu

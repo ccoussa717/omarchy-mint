@@ -57,7 +57,7 @@
     "cava"
   ],
   "chromium": [
-    "chromium-browser"
+    "chromium"
   ],
   "cmake": [
     "cmake"

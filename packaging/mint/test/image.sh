@@ -36,7 +36,7 @@ rm -f mint.partial.qcow2
 qemu-img create -q -f qcow2 mint.partial.qcow2 60G
 qemu-system-x86_64 -name mint-install -enable-kvm -cpu host -smp 4 -m 6144 -machine q35,accel=kvm \
   -kernel live/vmlinuz -initrd live/initrd.lz \
-  -append "boot=casper username=mint hostname=mint console=ttyS0 systemd.wants=mint-auto.service systemd.mask=lightdm.service" \
+  -append "boot=casper noprompt username=mint hostname=mint console=ttyS0 systemd.wants=mint-auto.service systemd.mask=lightdm.service" \
   -smbios "type=11,value=io.systemd.credential.binary:systemd.extra-unit.mint-auto.service=$unit" \
   -drive file="$iso",media=cdrom,readonly=on -drive file=live/auto.iso,media=cdrom,readonly=on \
   -drive file=mint.partial.qcow2,if=virtio,format=qcow2,discard=unmap,cache=unsafe \

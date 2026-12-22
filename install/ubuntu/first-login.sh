@@ -22,5 +22,9 @@ systemd-run --user --quiet --collect --unit=omarchy-sleep-lock \
 if [[ ${1:-} != "--force" ]] && omarchy-done check first-run-user; then
   exit 0
 fi
+# btop's config names this theme.
+mkdir -p ~/.config/btop/themes
+[[ -e ~/.config/btop/themes/current.theme ]] || ln -sfn ~/.local/state/omarchy/current/theme/btop.theme ~/.config/btop/themes/current.theme
+
 omarchy-notification-wait
 bash "$OMARCHY_PATH/install/user/first-run/welcome.sh" && omarchy-done mark first-run-user

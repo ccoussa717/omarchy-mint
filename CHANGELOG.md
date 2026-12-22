@@ -17,6 +17,9 @@ First version.
 - The screen locks from the menu, when idle and before sleep, and opens with your Mint password.
 - Log Out in the menu works, and leaves nothing behind that affects Cinnamon.
 - The first login leaves your folders, bookmarks, default browser and keyring as they are.
+- Terminals follow the theme, with the older `foot` that Mint has.
+- Chromium installs from Mint's own package. Google Chrome, Edge and Brave are not in
+  Mint's repositories, so Omarchy's menu cannot install them.
 - The installer checks for Linux Mint 27 before it changes anything.
 - The bootloader, disk encryption, SSH, Tailscale and Mint's login screen are
   left alone.

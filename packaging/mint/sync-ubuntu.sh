@@ -39,9 +39,12 @@ case "$command" in
 
     # Ours alone: the version, its history, and the Ubuntu-only tools we removed.
     git checkout --quiet HEAD -- VERSION CHANGELOG.md README.md
-    git diff --name-only --diff-filter=U | while read -r file; do
-      git cat-file -e "HEAD:$file" 2>/dev/null || git rm --quiet -- "$file"
-    done
+    dropped=""
+    while read -r file; do
+      git cat-file -e "HEAD:$file" 2>/dev/null && continue
+      git rm --quiet -- "$file"
+      dropped+="- $file"$'\n'
+    done < <(git diff --name-only --diff-filter=U)
     echo "$tag" >packaging/mint/UBUNTU_PORT
     IFS=. read -r major minor patch <VERSION
     # A new Omarchy release is a minor bump, anything else a patch.
@@ -58,6 +61,7 @@ case "$command" in
 
     echo "Merged Omarchy for Ubuntu $base -> $tag as $version, not committed yet."
     echo; echo "Conflicts to resolve:"; git diff --name-only --diff-filter=U | sed 's/^/- /'
+    echo; echo "Changed in Ubuntu, removed here (boot.sh is now install/mint/boot.sh):"; printf '%s' "$dropped"
     echo; echo "New text naming Ubuntu, which Mint users may see:"
     git diff --cached -U0 -- bin install shell | grep -E '^\+.*(Omarchy (for )?Ubuntu|omarchy-ubuntu|GDM|GNOME)' | cut -c1-160 | sed 's/^+/    /' || true
     ;;

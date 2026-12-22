@@ -32,7 +32,7 @@ echo "Configuring lock screen password authentication..."
 # login screen does, so nobody can lock themselves out.
 account_rules=system-local-login
 debian=0
-if [[ -f /etc/pam.d/common-auth && ! -f /etc/pam.d/system-local-login ]]; then
+if [[ -x /usr/bin/dpkg && ! -x /usr/bin/pacman ]]; then
   debian=1
   account_rules=common-account
 fi

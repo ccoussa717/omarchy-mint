@@ -20,6 +20,10 @@ This repository brings the **Omarchy Quattro** desktop to **Linux Mint 27**: Hyp
 | :---: | :---: |
 | ![Omarchy 3D Theme Carousel](docs/mint/screenshots/theme-carousel.png) | ![disktree, Hype, and Monologue on Linux Mint 27](docs/mint/screenshots/apps.png) |
 
+| Terminal & `btop`, Following the Theme | `omarchy version` on Linux Mint 27 |
+| :---: | :---: |
+| ![Terminal with fastfetch and btop on Linux Mint 27](docs/mint/screenshots/terminal.png) | ![omarchy version and fastfetch showing Linux Mint 27](docs/mint/screenshots/version.png) |
+
 ---
 
 ## Quick Install (Linux Mint 27, `amd64`)

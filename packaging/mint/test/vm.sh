@@ -110,7 +110,7 @@ expect "up to date" "Omarchy is up to date" omarchy-update-available
 expect "pacman translator" "jq *" pacman -Q jq
 # Omarchy's menus install by Arch name. Mint has no snaps, and names Ubuntu only has as one.
 mapped="cut -f2 /usr/share/omarchy/packaging/ubuntu/pkg-map.tsv | tr ' ' '\n' | grep -vE '^(#|SKIP$|tailscale$|ubuntu_pkgs|$)' | grep -vxF -f <(cut -f1 /usr/share/omarchy/packaging/ubuntu/extras.tsv) | sort -u"
-expect "every mapped package exists on Mint" "" "$mapped | xargs apt-cache show 2>&1 >/dev/null | grep '^[EN]:'; $mapped | xargs apt-cache depends 2>/dev/null | grep -w snapd"
+expect "every mapped package exists on Mint" "" "$mapped | xargs apt-cache show 2>&1 >/dev/null | grep '^[EN]:'; $mapped | xargs apt-cache depends 2>/dev/null | grep 'Depends: snapd$'"
 expect "sshd untouched" "active" systemctl is-active ssh
 expect "login screen lists Omarchy, not plain Hyprland" "cinnamon-wayland.desktop omarchy.desktop" "ls /usr/share/wayland-sessions | xargs"
 expect "every package resolves" "" "sudo apt-get check 2>&1 | grep -iE '^E:|unmet'"

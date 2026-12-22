@@ -259,6 +259,9 @@ if [[ -d /usr/share/slick-greeter/badges ]]; then
   sudo install -m644 "$REPO_ROOT/install/mint/omarchy-badge.svg" /usr/share/slick-greeter/badges/omarchy.svg
 fi
 
+# Without this the shell refuses to lock the screen.
+OMARCHY_PATH=/usr/share/omarchy PATH="/usr/share/omarchy/bin:$PATH" OMARCHY_INSTALL_USER="$TARGET_USER" /usr/share/omarchy/bin/omarchy-apply-lock
+
 echo "==> [5/6] Seeding user config for $TARGET_USER (preserving your existing desktop setup)..."
 sudo -u "$TARGET_USER" bash -c "
   set -e

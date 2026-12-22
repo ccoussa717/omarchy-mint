@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test the committed version in a throwaway Linux Mint VM, before anything is
 # published: the one-line install on a clean Mint, a login through LightDM, the
-# checks, `omarchy update` to a mock release, then Cinnamon again.
+# checks, `omarchy update` to a mock release, then Cinnamon again and uninstalling.
 #
 #   vm.sh                             Against $OU_VM_WORK/mint.qcow2, from image.sh
 #   PLUGIN_URLS=urls.txt vm.sh        Also install these plugins (one git URL a line)
@@ -25,9 +25,10 @@ dist="$ROOT/packaging/ubuntu/dist"
 say() { echo "[$(date +%T)] $*"; }
 vm() { ssh -i "$WORK/id_ed25519" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
   -o ConnectTimeout=5 -o ServerAliveInterval=15 -p "$port" omarchy@127.0.0.1 "$@"; }
-omarchy() { vm "export OMARCHY_PATH=/usr/share/omarchy OMARCHY_RELEASE_REPO=$url OMARCHY_PACKAGES_REPO=$url XDG_RUNTIME_DIR=/run/user/\$(id -u) PATH=/usr/share/omarchy/bin:/usr/local/bin:\$PATH; $*"; }
+omarchy() { vm "export OMARCHY_PATH=/usr/share/omarchy OMARCHY_RELEASE_REPO=$url OMARCHY_PACKAGES_REPO=$url XDG_RUNTIME_DIR=/run/user/\$(id -u) HYPRLAND_INSTANCE_SIGNATURE=\$(ls -t /run/user/\$(id -u)/hypr 2>/dev/null | head -1) WAYLAND_DISPLAY=wayland-1 PATH=/usr/share/omarchy/bin:/usr/local/bin:\$PATH; $*"; }
 wait_for() { local tries=$1; shift; for _ in $(seq "$tries"); do "$@" &>/dev/null && return; sleep 1; done; return 1; }
 screenshot() { echo "screendump $run/$1.ppm" | socat - UNIX-CONNECT:"$run/monitor" >/dev/null; }
+type_password() { for key in $(sed 's/./& /g' <<<"$1") ret; do echo "sendkey $key"; sleep 0.2; done | socat - UNIX-CONNECT:"$run/monitor" >/dev/null; sleep 5; }
 failed=0
 expect() {
   local what=$1 want=$2 got; shift 2
@@ -71,6 +72,13 @@ qemu-system-x86_64 -name "om-$NAME" -enable-kvm -cpu host -smp 8 -m 8192 -machin
   -monitor unix:"$run/monitor",server,nowait -serial file:"$run/console.log" -pidfile "$run/vm.pid" -daemonize
 wait_for 300 vm true || { say "FAIL: the VM did not start"; exit 1; }
 
+# Other systems must be refused before anything changes.
+git -C "$ROOT" archive HEAD | vm 'mkdir -p /tmp/refuse && tar xf - -C /tmp/refuse'
+expect "refuses Mint 22, LMDE and Ubuntu" "refused refused refused " 'for os in "ID=linuxmint VERSION_ID=22.3 UBUNTU_CODENAME=noble" "ID=linuxmint VERSION_ID=7 DEBIAN_CODENAME=trixie" "ID=ubuntu VERSION_ID=26.04 UBUNTU_CODENAME=resolute"; do
+  tr " " "\n" <<<"$os" >/tmp/os-release; sudo mount --bind /tmp/os-release /etc/os-release
+  if /tmp/refuse/install/ubuntu/install.sh 2>&1 | grep -q "needs Linux Mint 27"; then printf "refused "; else printf "ACCEPTED "; fi
+  sudo umount /etc/os-release; done'
+
 say "installing $version with the one-line installer"
 vm "sudo sh -c 'dpkg-query -W >/root/packages-before; systemctl list-unit-files --state=enabled --no-legend >/root/units-before; find /boot /etc/default/grub /etc/ssh /etc/lightdm /etc/initramfs-tools -type f | sort | xargs md5sum >/root/files-before'"
 vm "curl -fsSL $url/raw/install/mint/boot.sh | OMARCHY_MINT_GIT_URL=$url OMARCHY_PACKAGES_REPO=$url bash" >"$run/install.log" 2>&1 ||
@@ -97,6 +105,14 @@ expect "login screen lists Omarchy, not plain Hyprland" "cinnamon-wayland.deskto
 expect "every package resolves" "" "sudo apt-get check 2>&1 | grep -iE '^E:|unmet'"
 sleep 8; screenshot omarchy
 
+locked="omarchy-hyprland-session-locked && echo locked || echo unlocked"
+omarchy omarchy-system-lock; sleep 3
+expect "the screen locks" locked "$locked"
+type_password wrong
+expect "a wrong password does not unlock it" locked "$locked"
+type_password omarchy
+expect "the right password does" unlocked "$locked"
+
 next="${version%.*}.$(( ${version##*.} + 1 ))"
 say "publishing a mock $next and running omarchy update"
 git clone -q --branch mint "$run/repo.git" "$run/mock"
@@ -116,13 +132,20 @@ if [[ -n ${PLUGIN_URLS:-} ]]; then
   vm 'bash plugins.sh' <"$PLUGIN_URLS" 2>&1 || failed=1
 fi
 
-say "logging in to Cinnamon again"
+say "logging out from Omarchy's menu, then in to Cinnamon"
+omarchy omarchy-system logout || true
+if wait_for 20 vm '! pgrep -x Hyprland'; then say "ok: Log Out ends the session"; else say "FAIL: Log Out does nothing"; failed=1; fi
 login cinnamon
 if wait_for 90 vm 'pgrep -u omarchy -x cinnamon'; then say "ok: Cinnamon still starts"; else say "FAIL: Cinnamon does not start"; failed=1; fi
 sleep 12; screenshot cinnamon
 # This ssh connection keeps the user's systemd and D-Bus running between the two sessions.
 expect "Omarchy's environment does not reach Cinnamon" "" "systemctl --user show-environment | grep -E '^(HYPR|WAYLAND_DISPLAY|OZONE|QT_QPA|MOZ_ENABLE_WAYLAND|OMARCHY)'"
 expect "nothing of Omarchy keeps running in Cinnamon" "" "ps -u omarchy -o args= | grep -E '^[^ ]*(Hyprland|quickshell|owed|folio|xdg-desktop-portal-hyprland)( |$)'"
+
+say "uninstalling"
+vm '~/.local/share/omarchy-mint/install/ubuntu/uninstall.sh --purge-packages' >"$run/uninstall.log" 2>&1 || { say "FAIL: uninstall"; tail -5 "$run/uninstall.log"; failed=1; }
+expect "nothing of Omarchy left" "" "ls -d /usr/share/omarchy* /etc/pam.d/omarchy* /usr/local/bin/{omarchy*,pacman} /usr/share/wayland-sessions/{omarchy,hypr}* /usr/share/slick-greeter/badges/omarchy.svg 2>/dev/null; dpkg-divert --list | grep omarchy; dpkg-query -W -f '\${db:Status-Abbrev} \${Package}\n' hyprland quickshell folio 2>/dev/null | grep ^ii"
+expect "Mint's own packages all still there" "" "export LC_ALL=C; comm -23 <(sudo cut -f1 /root/packages-before | sort) <(dpkg-query -W | cut -f1 | sort)"
 
 if (( failed )); then say "FAILED"; else say "PASSED"; fi
 exit $failed

@@ -14,8 +14,9 @@ First version.
 - `omarchy update` updates Linux Mint's packages and this port. It downloads
   Omarchy's own packages again only when they changed.
 - Plugins from [plugins.omarchy.org](https://plugins.omarchy.org) work.
-- The screen locks, from the menu and when idle, and opens with your Mint password.
+- The screen locks from the menu, when idle and before sleep, and opens with your Mint password.
 - Log Out in the menu works, and leaves nothing behind that affects Cinnamon.
+- The first login leaves your folders, bookmarks, default browser and keyring as they are.
 - The installer checks for Linux Mint 27 before it changes anything.
 - The bootloader, disk encryption, SSH, Tailscale and Mint's login screen are
   left alone.

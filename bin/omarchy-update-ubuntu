@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# omarchy:summary=Update Omarchy Ubuntu and its system packages
+# omarchy:summary=Update Omarchy Mint and its system packages
 # omarchy:args=[-y|--check]
 # omarchy:hidden=true
 # omarchy:requires-sudo=true
@@ -12,9 +12,9 @@
 set -euo pipefail
 
 OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
-RELEASE_REPO="${OMARCHY_RELEASE_REPO:-https://github.com/ccoussa717/omarchy-ubuntu}"
+RELEASE_REPO="${OMARCHY_RELEASE_REPO:-https://github.com/ccoussa717/omarchy-mint}"
 RELEASE_REPO=${RELEASE_REPO%/}
-CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-ubuntu"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-mint"
 
 installed=$(<"$OMARCHY_PATH/VERSION")
 
@@ -30,9 +30,9 @@ latest_version() {
 is_newer() { dpkg --compare-versions "$1" gt "$installed"; }
 
 if [[ ${1:-} == "--check" ]]; then
-  latest=$(latest_version) || { echo "Could not check for Omarchy Ubuntu updates" >&2; exit 1; }
+  latest=$(latest_version) || { echo "Could not check for Omarchy Mint updates" >&2; exit 1; }
   if is_newer "$latest"; then
-    echo "omarchy-ubuntu $installed -> $latest"
+    echo "omarchy-mint $installed -> $latest"
     exit 0
   fi
   echo "Omarchy is up to date"
@@ -45,11 +45,11 @@ fi
 
 latest=$(latest_version) || { echo "Could not reach $RELEASE_REPO to check for updates." >&2; exit 1; }
 
-echo "Omarchy Ubuntu $installed"
+echo "Omarchy Mint $installed"
 if is_newer "$latest"; then
   echo "Version $latest is available: $RELEASE_REPO/releases/tag/v$latest"
 else
-  echo "Omarchy is up to date. Ubuntu packages will still be updated."
+  echo "Omarchy is up to date. Linux Mint packages will still be updated."
 fi
 if [[ ${1:-} != "-y" ]]; then
   gum confirm --affirmative "$(omarchy-i18n common.yes)" --negative "$(omarchy-i18n common.no)" "$(omarchy-i18n update.continue)" || exit 1
@@ -63,7 +63,7 @@ sudo apt-get update
 sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
 
 if is_newer "$latest"; then
-  echo -e "\e[32m\nInstalling Omarchy Ubuntu $latest\e[0m"
+  echo -e "\e[32m\nInstalling Omarchy Mint $latest\e[0m"
   source_dir="$CACHE/v$latest"
   # A checkout left half-made by an interrupted run is not one to install from.
   if [[ $(cat "$source_dir/VERSION" 2>/dev/null) != "$latest" || ! -f $source_dir/.complete ]]; then
@@ -90,7 +90,7 @@ omarchy-update-mise || echo "Updating mise tools failed; run 'omarchy update mis
 # This may be a remote workstation, so say what is needed and never reboot it.
 echo
 if [[ -f /run/reboot-required ]]; then
-  echo "Done. Ubuntu asks for a restart to finish; restart when it suits you."
+  echo "Done. Linux Mint asks for a restart to finish; restart when it suits you."
 elif [[ $(dpkg-query -W -f='${Version}' hyprland 2>/dev/null || true) != "$hyprland_before" ]]; then
   echo "Done. Log out and back in to start using the new Hyprland."
 else

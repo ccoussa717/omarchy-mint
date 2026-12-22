@@ -34,7 +34,7 @@ if (( only_check )); then
   exit 0
 fi
 if (( ${#missing[@]} )); then
-  echo "error: not available for Ubuntu: ${missing[*]}" >&2
+  echo "error: not available for Linux Mint: ${missing[*]}" >&2
   exit 1
 fi
 (( ${#names[@]} + ${#from_extras[@]} )) || exit 0

@@ -14,7 +14,7 @@
 # changed.
 
 if [[ $(command -v pacman) == @(|/usr/local/bin/pacman) ]] && command -v dpkg-query &>/dev/null; then
-  echo "Omarchy Ubuntu: skipping Arch-only boot/pacman operation (Ubuntu manages bootloaders and disk encryption is never enabled by default)."
+  echo "Omarchy Mint: skipping Arch-only boot/pacman operation (Linux Mint manages bootloaders and disk encryption is never enabled by default)."
   exit 0
 fi
 

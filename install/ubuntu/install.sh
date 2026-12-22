@@ -1,42 +1,55 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Omarchy Quattro Installer for Ubuntu 26.04 LTS
+# Omarchy Quattro Installer for Linux Mint 27, which is built on Ubuntu 26.04 LTS
 # SAFETY GUARANTEES:
 #   - NEVER enables LUKS / full-disk encryption
 #   - NEVER touches GRUB, systemd-boot, EFI, or initramfs
 #   - NEVER disables or modifies sshd or tailscaled
-#   - NEVER overwrites existing GNOME or Noctalia desktop configs
+#   - NEVER overwrites existing Cinnamon, MATE, Xfce or Hyprland configs
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OMARCHY_VERSION="$(<"$REPO_ROOT/VERSION")"
+# The .deb packages are Omarchy for Ubuntu's: Mint 27 has the same base. Merging
+# an Ubuntu release brings its release.sha256, which names the bundle to use.
+read -r DEFAULT_RELEASE_SHA256 DEFAULT_RELEASE_ASSET <"$REPO_ROOT/packaging/ubuntu/release.sha256"
+PACKAGES_VERSION="${DEFAULT_RELEASE_ASSET#omarchy-ubuntu-debs-v}"
+PACKAGES_VERSION="${PACKAGES_VERSION%-amd64.tar.gz}"
 LOCAL_DEBS="$REPO_ROOT/packaging/ubuntu/out"
 DOWNLOADS="$REPO_ROOT/packaging/ubuntu/download"
 # build-all.sh stamps the packages it built with their version. Any others in
 # out/ were left by an earlier release, so download this release's instead.
 if [[ -n "${OMARCHY_DEB_DIR:-}" ]]; then
   DEB_DIR="$OMARCHY_DEB_DIR"
-elif [[ "$(cat "$LOCAL_DEBS/.version" 2>/dev/null)" == "$OMARCHY_VERSION" ]]; then
+elif [[ "$(cat "$LOCAL_DEBS/.version" 2>/dev/null)" == "$PACKAGES_VERSION" ]]; then
   DEB_DIR="$LOCAL_DEBS"
 else
-  DEB_DIR="$DOWNLOADS/v$OMARCHY_VERSION"
+  DEB_DIR="$DOWNLOADS/v$PACKAGES_VERSION"
 fi
 TARGET_USER="${SUDO_USER:-$USER}"
 TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
 
-RELEASE_REPO="${OMARCHY_RELEASE_REPO:-https://github.com/ccoussa717/omarchy-ubuntu}"
-DEFAULT_RELEASE_TAG="v$OMARCHY_VERSION"
-DEFAULT_RELEASE_ASSET="omarchy-ubuntu-debs-${DEFAULT_RELEASE_TAG}-amd64.tar.gz"
-DEFAULT_RELEASE_SHA256="$(awk -v f="$DEFAULT_RELEASE_ASSET" '$2 == f { print $1 }' "$REPO_ROOT/packaging/ubuntu/release.sha256")"
+RELEASE_REPO="${OMARCHY_PACKAGES_REPO:-https://github.com/ccoussa717/omarchy-ubuntu}"
+DEFAULT_RELEASE_TAG="v$PACKAGES_VERSION"
 RELEASE_TAG="${OMARCHY_RELEASE_TAG:-$DEFAULT_RELEASE_TAG}"
 RELEASE_ASSET="${OMARCHY_RELEASE_ASSET:-omarchy-ubuntu-debs-${RELEASE_TAG}-amd64.tar.gz}"
 RELEASE_SHA256="${OMARCHY_RELEASE_SHA256:-}"
 
-if [[ -r /etc/os-release ]]; then
-  source /etc/os-release
-  if [[ "${ID:-}" != "ubuntu" || "${VERSION_ID:-}" != "26.04" ]]; then
-    echo "Warning: Designed for Ubuntu 26.04 LTS (detected: ${PRETTY_NAME:-unknown}). Continuing..." >&2
-  fi
+# Every Mint 27.x is built on Ubuntu 26.04 (resolute). Older ones, and LMDE, lack
+# the libraries these packages need, so stop before changing anything.
+if [[ "${OMARCHY_SKIP_OS_CHECK:-0}" != "1" ]]; then
+  if ! (
+    ID="" UBUNTU_CODENAME=""
+    # shellcheck disable=SC1091
+    [[ ! -r /etc/os-release ]] || . /etc/os-release
+    [[ $ID == "linuxmint" && $UBUNTU_CODENAME == "resolute" ]] && exit 0
+    echo "Error: Omarchy for Linux Mint needs Linux Mint 27. This is ${PRETTY_NAME:-an unknown system}."
+    case "$ID" in
+      ubuntu) echo "For Ubuntu 26.04 use https://github.com/ccoussa717/omarchy-ubuntu" ;;
+      linuxmint) echo "Upgrade Linux Mint first: https://linuxmint-user-guide.readthedocs.io/en/latest/upgrade-to-mint-27.html" ;;
+    esac
+    exit 1
+  ) >&2; then exit 1; fi
 fi
 
 fetch_prebuilt_debs() {
@@ -100,7 +113,18 @@ fetch_prebuilt_debs() {
   mv "$unpacked" "$DEB_DIR"
 }
 
-if [[ ! -d "$DEB_DIR" ]] || ! compgen -G "$DEB_DIR/*.deb" >/dev/null; then
+# Most Mint releases change no package, so skip the download when all are installed.
+packages_installed() {
+  local name version build rest
+  while IFS=$'\t' read -r name version build rest; do
+    [[ $name != \#* ]] || continue
+    [[ $(dpkg-query -W -f='${db:Status-Status} ${Version}' "$name" 2>/dev/null) == "installed $version-$build" ]] || return 1
+  done <"$REPO_ROOT/packaging/ubuntu/scripts/packages.tsv"
+}
+
+if [[ -z "${OMARCHY_DEB_DIR:-}" ]] && packages_installed; then
+  DEB_DIR=""
+elif [[ ! -d "$DEB_DIR" ]] || ! compgen -G "$DEB_DIR/*.deb" >/dev/null; then
   if [[ "${OMARCHY_NO_DOWNLOAD:-0}" == "1" ]]; then
     echo "Error: No .deb packages found in $DEB_DIR (OMARCHY_NO_DOWNLOAD=1)" >&2
     echo "Build them first with ./packaging/ubuntu/scripts/build-all.sh" >&2
@@ -113,7 +137,7 @@ fi
 FRESH_INSTALL=1
 [[ ! -f /usr/share/omarchy/VERSION ]] || FRESH_INSTALL=0
 
-echo "==> [1/6] Installing Ubuntu 26.04 runtime packages via apt..."
+echo "==> [1/6] Installing runtime packages via apt..."
 sudo apt-get update -qq
 # Only when missing: naming an installed one upgrades it without its siblings, and
 # apt then swaps the running system bus for dbus-broker, which stalls the install.
@@ -172,7 +196,11 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
   qml6-module-qtwayland-client-texturesharing qml6-module-qtwayland-compositor
 
 echo "==> [2/6] Installing Omarchy Quattro .deb packages (Hyprland, Quickshell, folio, hype, monologue, disktree, apps, themes)..."
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades "$DEB_DIR"/*.deb
+if [[ -n $DEB_DIR ]]; then
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades "$DEB_DIR"/*.deb
+else
+  echo "  Already installed at the right versions."
+fi
 sudo ldconfig
 
 echo "==> [3/6] Installing Omarchy system tree to /usr/share/omarchy..."
@@ -219,7 +247,7 @@ fi
 sudo install -Dm755 "$REPO_ROOT/install/ubuntu/omarchy-session" /usr/local/bin/omarchy-session
 sudo install -Dm644 "$REPO_ROOT/install/ubuntu/omarchy.desktop" /usr/share/wayland-sessions/omarchy.desktop
 
-echo "==> [5/6] Seeding user config for $TARGET_USER (preserving any existing GNOME/Noctalia setup)..."
+echo "==> [5/6] Seeding user config for $TARGET_USER (preserving your existing desktop setup)..."
 sudo -u "$TARGET_USER" bash -c "
   set -e
   export HOME=\"$TARGET_HOME\"
@@ -276,5 +304,5 @@ if systemctl is-active --quiet ssh 2>/dev/null || systemctl is-active --quiet ss
 fi
 
 echo ""
-echo "Omarchy for Ubuntu $OMARCHY_VERSION (Omarchy $(<"$REPO_ROOT/packaging/ubuntu/UPSTREAM")) installed cleanly!"
-echo "Select Omarchy at your login screen (GDM/SDDM) or run /usr/local/bin/omarchy-session."
+echo "Omarchy for Linux Mint $OMARCHY_VERSION (Omarchy $(<"$REPO_ROOT/packaging/ubuntu/UPSTREAM")) installed cleanly!"
+echo "Log out, click the session icon next to your name on the login screen, and choose Omarchy."

@@ -98,7 +98,7 @@ printf '#!/bin/bash\n[[ $1 == --compare-versions ]] || { echo amd64; exit; }\n[[
 chmod +x "$stub/curl"
 echo 0.1.1 >"$test_tmp/omarchy/VERSION"
 check() { OMARCHY_PATH="$test_tmp/omarchy" TEST_LATEST_URL="$1" "$ROOT/bin/omarchy-update-ubuntu" --check 2>&1; }
-[[ $(check https://x/releases/tag/v0.1.10) == "omarchy-ubuntu 0.1.1 -> 0.1.10" ]] || fail "a newer release is offered"
+[[ $(check https://x/releases/tag/v0.1.10) == "omarchy-mint 0.1.1 -> 0.1.10" ]] || fail "a newer release is offered"
 ! check https://x/releases/tag/v0.1.1 >/dev/null || fail "the same release is not an update"
 ! check https://x/releases/tag/v4.6.1-ubuntu >/dev/null || fail "the old numbering is never offered"
 ! check https://x/login >/dev/null || fail "an unexpected answer is not an update"

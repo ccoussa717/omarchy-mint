@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Test the committed version in a throwaway Linux Mint VM, before anything is
+# published: the one-line install on a clean Mint, a login through LightDM, the
+# checks, `omarchy update` to a mock release, then Cinnamon again.
+#
+#   vm.sh                             Against $OU_VM_WORK/mint.qcow2, from image.sh
+#   PLUGIN_URLS=urls.txt vm.sh        Also install these plugins (one git URL a line)
+#   KEEP=1 vm.sh                      Leave the VM running
+#
+# On a machine that has to stay cool or responsive, cap it:
+#   systemd-run --user -p CPUQuota=85% -p WorkingDirectory=$PWD packaging/mint/test/vm.sh
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+WORK="${OU_VM_WORK:-$HOME/vms/omarchy-mint-ci}"
+NAME="${NAME:-test}"
+port="${PORT:-2251}"
+run="$WORK/$NAME"
+server_port=$((port + 100))
+url="http://10.0.2.2:$server_port/omarchy-ubuntu"   # release-server.py's only path
+version="$(git -C "$ROOT" show HEAD:VERSION)"
+upstream="$(git -C "$ROOT" show HEAD:packaging/ubuntu/UPSTREAM)"
+dist="$ROOT/packaging/ubuntu/dist"
+
+say() { echo "[$(date +%T)] $*"; }
+vm() { ssh -i "$WORK/id_ed25519" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+  -o ConnectTimeout=5 -o ServerAliveInterval=15 -p "$port" omarchy@127.0.0.1 "$@"; }
+omarchy() { vm "export OMARCHY_PATH=/usr/share/omarchy OMARCHY_RELEASE_REPO=$url OMARCHY_PACKAGES_REPO=$url XDG_RUNTIME_DIR=/run/user/\$(id -u) PATH=/usr/share/omarchy/bin:/usr/local/bin:\$PATH; $*"; }
+wait_for() { local tries=$1; shift; for _ in $(seq "$tries"); do "$@" &>/dev/null && return; sleep 1; done; return 1; }
+screenshot() { echo "screendump $run/$1.ppm" | socat - UNIX-CONNECT:"$run/monitor" >/dev/null; }
+failed=0
+expect() {
+  local what=$1 want=$2 got; shift 2
+  got=$(omarchy "$*" 2>&1) || true
+  # shellcheck disable=SC2053
+  if [[ $got == $want ]]; then say "ok: $what"; else say "FAIL: $what: wanted '$want', got '${got:0:400}'"; failed=1; fi
+}
+cleanup() {
+  if [[ ${KEEP:-0} == 1 ]]; then say "VM left running: ssh -i $WORK/id_ed25519 -p $port omarchy@127.0.0.1"; wait; fi
+  [[ -z ${server:-} ]] || kill "$server" 2>/dev/null || true
+  [[ ! -f $run/vm.pid ]] || kill "$(<"$run/vm.pid")" 2>/dev/null || true
+}
+trap cleanup EXIT
+# Log in as LightDM does for a user who picks this session on the login screen.
+login() {
+  vm "printf '[Seat:*]\nautologin-user=omarchy\nautologin-session=$1\n' | sudo tee /etc/lightdm/lightdm.conf.d/99-test.conf >/dev/null
+      sudo systemctl restart lightdm"
+}
+
+# The packages come from Omarchy for Ubuntu's release: fetch the bundle once.
+read -r sha asset <"$ROOT/packaging/ubuntu/release.sha256"
+mkdir -p "$dist" "$run"
+packages="${asset#omarchy-ubuntu-debs-}"
+[[ -f $dist/$asset ]] || curl -fL --retry 3 -o "$dist/$asset" "https://github.com/ccoussa717/omarchy-ubuntu/releases/download/${packages%-amd64.tar.gz}/$asset"
+echo "$sha  $dist/$asset" | sha256sum --check --quiet
+
+rm -rf "$run/repo.git" "$run/mock" "$run/disk.qcow2"
+git clone -q --bare "$ROOT" "$run/repo.git"
+git -C "$run/repo.git" tag -l 'v*' | xargs -r git -C "$run/repo.git" tag -d >/dev/null
+git -C "$run/repo.git" branch -qf mint "$(git -C "$ROOT" rev-parse HEAD)"
+git -C "$run/repo.git" branch -qf ubuntu mint   # the branch release-server.py serves files from
+git -C "$run/repo.git" tag "v$version" mint
+python3 "$ROOT/packaging/ubuntu/test/release-server.py" "$server_port" "$run/repo.git" "$dist" &
+server=$!
+
+qemu-img create -q -f qcow2 -F qcow2 -b "$WORK/mint.qcow2" "$run/disk.qcow2" 60G
+qemu-system-x86_64 -name "om-$NAME" -enable-kvm -cpu host -smp 8 -m 8192 -machine q35,accel=kvm \
+  -drive file="$run/disk.qcow2",if=virtio,format=qcow2,cache=unsafe \
+  -netdev user,id=net0,hostfwd=tcp:127.0.0.1:"$port"-:22 -device virtio-net-pci,netdev=net0 \
+  -device virtio-vga,xres=1920,yres=1080 -device virtio-tablet-pci -display none \
+  -monitor unix:"$run/monitor",server,nowait -serial file:"$run/console.log" -pidfile "$run/vm.pid" -daemonize
+wait_for 300 vm true || { say "FAIL: the VM did not start"; exit 1; }
+
+say "installing $version with the one-line installer"
+vm "sudo sh -c 'dpkg-query -W >/root/packages-before; systemctl list-unit-files --state=enabled --no-legend >/root/units-before; find /boot /etc/default/grub /etc/ssh /etc/lightdm /etc/initramfs-tools -type f | sort | xargs md5sum >/root/files-before'"
+vm "curl -fsSL $url/raw/install/mint/boot.sh | OMARCHY_MINT_GIT_URL=$url OMARCHY_PACKAGES_REPO=$url bash" >"$run/install.log" 2>&1 ||
+  { say "FAIL: installer"; tail -15 "$run/install.log"; exit 1; }
+
+expect "boot, SSH and login screen files unchanged" "" "sudo md5sum --quiet -c /root/files-before 2>&1"
+expect "no package removed" "" "comm -23 <(sudo cut -f1 /root/packages-before | sort) <(dpkg-query -W | cut -f1 | sort)"
+expect "no service disabled" "" "comm -23 <(sudo awk '{print \$1}' /root/units-before | sort) <(systemctl list-unit-files --state=enabled --no-legend | awk '{print \$1}' | sort)"
+
+say "logging in to Omarchy through LightDM"
+login omarchy
+if ! wait_for 120 omarchy 'omarchy-plugin-list --json | jq -e length'; then
+  screenshot failed
+  say "FAIL: the desktop did not start"; vm 'journalctl -b --no-pager -t omarchy-session | tail -20; sudo tail -20 /var/log/lightdm/lightdm.log'; exit 1
+fi
+expect "version" "${upstream#v} (Mint port $version)" omarchy version
+expect "packages match packages.tsv" "" "$(awk -F'\t' '!/^#/ { printf "[[ $(dpkg-query -W -f=\"\\${Version}\" %s) == \"%s-%s\" ]] || echo %s; ", $1, $2, $3, $1 }' "$ROOT/packaging/ubuntu/scripts/packages.tsv")"
+expect "no Omarchy file fails to load" "" "quickshell log -p /usr/share/omarchy/shell --newest 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'file:///usr/share/omarchy.*(Expected token|Unexpected token|not installed|unavailable|not a type)'"
+expect "no migrations left, none from Arch" "" "omarchy-migrate --pending; ls ~/.local/state/omarchy/migrations | grep -vxF -f <(ls /usr/share/omarchy/migrations-ubuntu)"
+expect "up to date" "Omarchy is up to date" omarchy-update-available
+expect "pacman translator" "jq *" pacman -Q jq
+expect "sshd untouched" "active" systemctl is-active ssh
+expect "every package resolves" "" "sudo apt-get check 2>&1 | grep -iE '^E:|unmet'"
+sleep 8; screenshot omarchy
+
+next="${version%.*}.$(( ${version##*.} + 1 ))"
+say "publishing a mock $next and running omarchy update"
+git clone -q --branch mint "$run/repo.git" "$run/mock"
+echo "$next" >"$run/mock/VERSION"
+git -C "$run/mock" -c user.name=t -c user.email=t@example.com commit -qam "Mock $next"
+git -C "$run/mock" tag "v$next"
+git -C "$run/mock" push -q origin mint "v$next"
+expect "update offered" "omarchy-mint $version -> $next" omarchy-update-available
+omarchy 'omarchy update -y' >"$run/update.log" 2>&1 || { say "FAIL: omarchy update"; tail -15 "$run/update.log"; failed=1; }
+expect "updated" "${upstream#v} (Mint port $next)" omarchy version
+expect "up to date after updating" "Omarchy is up to date" omarchy-update-available
+if grep -q "Downloading prebuilt" "$run/update.log"; then say "FAIL: downloaded packages that were already installed"; failed=1; else say "ok: unchanged packages not downloaded again"; fi
+
+if [[ -n ${PLUGIN_URLS:-} ]]; then
+  say "plugins"
+  vm 'sudo apt-get install -y -qq qt6-declarative-dev-tools >/dev/null 2>&1; cat >plugins.sh' <"$ROOT/packaging/ubuntu/test/plugins.sh"
+  vm 'bash plugins.sh' <"$PLUGIN_URLS" 2>&1 || failed=1
+fi
+
+say "logging in to Cinnamon again"
+login cinnamon
+if wait_for 90 vm 'pgrep -u omarchy -x cinnamon'; then say "ok: Cinnamon still starts"; else say "FAIL: Cinnamon does not start"; failed=1; fi
+sleep 12; screenshot cinnamon
+
+if (( failed )); then say "FAILED"; else say "PASSED"; fi
+exit $failed

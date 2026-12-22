@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "==> Removing Omarchy Ubuntu session & system tree (leaving GNOME/Noctalia/SSH untouched)..."
+echo "==> Removing Omarchy Mint session & system tree (leaving Cinnamon/SSH untouched)..."
 sudo rm -f \
   /usr/share/wayland-sessions/omarchy.desktop \
   /usr/local/bin/omarchy-session \

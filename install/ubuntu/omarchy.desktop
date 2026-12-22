@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Omarchy
-Comment=Omarchy Quattro (Hyprland + Quickshell) on Ubuntu
+Comment=Omarchy Quattro (Hyprland + Quickshell) on Linux Mint
 Exec=/usr/local/bin/omarchy-session
 Type=Application
 DesktopNames=Hyprland

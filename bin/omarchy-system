@@ -21,7 +21,7 @@ case $action in
   logout)
     command=(uwsm stop)
     # The Ubuntu and Mint session starts Hyprland itself, which uwsm cannot stop.
-    uwsm check is-active >/dev/null 2>&1 || command=(hyprctl dispatch 'hl.dsp.exit()')
+    [[ ! -x /usr/local/bin/omarchy-session ]] || command=(hyprctl dispatch 'hl.dsp.exit()')
     ;;
   reboot) command=(systemctl reboot --no-wall) ;;
   firmware) command=(systemctl reboot --firmware-setup --no-wall) ;;

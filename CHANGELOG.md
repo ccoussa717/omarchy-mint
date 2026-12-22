@@ -3,11 +3,13 @@
 Omarchy for Linux Mint has its own version numbers. Each entry names the
 [Omarchy release](https://github.com/omacom/omarchy/releases) it is built on.
 
-## 0.1.0 (unreleased)
+## 0.1.0 Beta (2026-12-22)
 
 Based on Omarchy 4.6.1, from [Omarchy for Ubuntu](https://github.com/ccoussa717/omarchy-ubuntu) 0.1.1.
 
-First version.
+First version, as a beta. Tested on the Cinnamon edition in a virtual machine. Real
+graphics cards, the MATE and Xfce editions, fingerprint readers and Bluetooth pairing
+are untested.
 
 - Omarchy Quattro on Linux Mint 27, installed next to Cinnamon and started from
   Mint's login screen.

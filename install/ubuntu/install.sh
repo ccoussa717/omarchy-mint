@@ -204,7 +204,7 @@ fi
 sudo ldconfig
 
 echo "==> [3/6] Installing Omarchy system tree to /usr/share/omarchy..."
-sudo mkdir -p /usr/share/omarchy
+sudo mkdir -p /usr/share/omarchy /usr/share/omarchy-hidden-sessions
 for dir in agents applications bin config default docs icons migrations migrations-ubuntu shell; do
   [[ -d "$REPO_ROOT/$dir" ]] && sudo rsync -a --delete "$REPO_ROOT/$dir/" "/usr/share/omarchy/$dir/"
 done
@@ -246,6 +246,18 @@ else
 fi
 sudo install -Dm755 "$REPO_ROOT/install/ubuntu/omarchy-session" /usr/local/bin/omarchy-session
 sudo install -Dm644 "$REPO_ROOT/install/ubuntu/omarchy.desktop" /usr/share/wayland-sessions/omarchy.desktop
+# Mint's login screen shows five sessions and scrolls for more. The two plain
+# Hyprland ones of our hyprland package would hide Omarchy, and start a desktop
+# without its settings. Keep them for someone who has their own Hyprland setup.
+if [[ ! -f "$TARGET_HOME/.config/hypr/hyprland.conf" ]]; then
+  for session in hyprland hyprland-uwsm; do
+    sudo dpkg-divert --quiet --local --rename \
+      --divert "/usr/share/omarchy-hidden-sessions/$session.desktop" --add "/usr/share/wayland-sessions/$session.desktop"
+  done
+fi
+if [[ -d /usr/share/slick-greeter/badges ]]; then
+  sudo install -m644 "$REPO_ROOT/install/mint/omarchy-badge.svg" /usr/share/slick-greeter/badges/omarchy.svg
+fi
 
 echo "==> [5/6] Seeding user config for $TARGET_USER (preserving your existing desktop setup)..."
 sudo -u "$TARGET_USER" bash -c "

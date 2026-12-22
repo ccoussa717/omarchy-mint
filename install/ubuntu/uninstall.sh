@@ -10,11 +10,17 @@ sudo rm -f \
   /usr/share/fontconfig/conf.avail/50-omarchy.conf \
   /usr/share/fonts/omarchy/omarchy.ttf \
   /usr/share/pixmaps/omarchy.png \
+  /usr/share/slick-greeter/badges/omarchy.svg \
   /usr/share/icons/hicolor/256x256/apps/omarchy.png
 if grep -q "Omarchy Ubuntu: pacman-to-apt" /usr/local/bin/pacman 2>/dev/null; then
   sudo rm -f /usr/local/bin/pacman
 fi
-sudo rm -rf /usr/share/omarchy /usr/share/fonts/omarchy
+for session in hyprland hyprland-uwsm; do
+  if dpkg-divert --list "/usr/share/wayland-sessions/$session.desktop" | grep -q omarchy-hidden-sessions; then
+    sudo dpkg-divert --quiet --local --rename --remove "/usr/share/wayland-sessions/$session.desktop"
+  fi
+done
+sudo rm -rf /usr/share/omarchy /usr/share/omarchy-hidden-sessions /usr/share/fonts/omarchy
 sudo fc-cache -f >/dev/null 2>&1 || true
 
 if [[ "${1:-}" == "--purge-packages" ]]; then

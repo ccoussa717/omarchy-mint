@@ -77,8 +77,8 @@ vm "curl -fsSL $url/raw/install/mint/boot.sh | OMARCHY_MINT_GIT_URL=$url OMARCHY
   { say "FAIL: installer"; tail -15 "$run/install.log"; exit 1; }
 
 expect "boot, SSH and login screen files unchanged" "" "sudo md5sum --quiet -c /root/files-before 2>&1"
-expect "no package removed" "" "comm -23 <(sudo cut -f1 /root/packages-before | sort) <(dpkg-query -W | cut -f1 | sort)"
-expect "no service disabled" "" "comm -23 <(sudo awk '{print \$1}' /root/units-before | sort) <(systemctl list-unit-files --state=enabled --no-legend | awk '{print \$1}' | sort)"
+expect "no package removed" "" "export LC_ALL=C; comm -23 <(sudo cut -f1 /root/packages-before | sort) <(dpkg-query -W | cut -f1 | sort)"
+expect "no service disabled" "" "export LC_ALL=C; comm -23 <(sudo awk '{print \$1}' /root/units-before | sort) <(systemctl list-unit-files --state=enabled --no-legend | awk '{print \$1}' | sort)"
 
 say "logging in to Omarchy through LightDM"
 login omarchy
@@ -93,6 +93,7 @@ expect "no migrations left, none from Arch" "" "omarchy-migrate --pending; ls ~/
 expect "up to date" "Omarchy is up to date" omarchy-update-available
 expect "pacman translator" "jq *" pacman -Q jq
 expect "sshd untouched" "active" systemctl is-active ssh
+expect "login screen lists Omarchy, not plain Hyprland" "cinnamon-wayland.desktop omarchy.desktop" "ls /usr/share/wayland-sessions | xargs"
 expect "every package resolves" "" "sudo apt-get check 2>&1 | grep -iE '^E:|unmet'"
 sleep 8; screenshot omarchy
 
@@ -119,6 +120,9 @@ say "logging in to Cinnamon again"
 login cinnamon
 if wait_for 90 vm 'pgrep -u omarchy -x cinnamon'; then say "ok: Cinnamon still starts"; else say "FAIL: Cinnamon does not start"; failed=1; fi
 sleep 12; screenshot cinnamon
+# This ssh connection keeps the user's systemd and D-Bus running between the two sessions.
+expect "Omarchy's environment does not reach Cinnamon" "" "systemctl --user show-environment | grep -E '^(HYPR|WAYLAND_DISPLAY|OZONE|QT_QPA|MOZ_ENABLE_WAYLAND|OMARCHY)'"
+expect "nothing of Omarchy keeps running in Cinnamon" "" "ps -u omarchy -o args= | grep -E '^[^ ]*(Hyprland|quickshell|owed|folio|xdg-desktop-portal-hyprland)( |$)'"
 
 if (( failed )); then say "FAILED"; else say "PASSED"; fi
 exit $failed

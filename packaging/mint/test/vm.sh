@@ -79,6 +79,14 @@ expect "refuses Mint 22, LMDE and Ubuntu" "refused refused refused " 'for os in 
   if /tmp/refuse/install/ubuntu/install.sh 2>&1 | grep -q "needs Linux Mint 27"; then printf "refused "; else printf "ACCEPTED "; fi
   sudo umount /etc/os-release; done'
 
+# What Cinnamon and Omarchy share in the home folder, as Cinnamon set it up.
+home="(cd; ls -d */; cat .config/user-dirs.dirs .config/gtk-3.0/bookmarks; ls -d .XCompose .claude .codex .agents; ls .local/share/keyrings
+  xdg-mime query default x-scheme-handler/https; gsettings get org.gnome.desktop.wm.preferences button-layout) 2>/dev/null"
+login cinnamon
+wait_for 90 vm 'pgrep -u omarchy -x cinnamon && test -d ~/Desktop' || { say "FAIL: Cinnamon did not start"; exit 1; }
+sleep 5
+omarchy "$home" >"$run/home-before"
+
 say "installing $version with the one-line installer"
 vm "sudo sh -c 'dpkg-query -W >/root/packages-before; systemctl list-unit-files --state=enabled --no-legend >/root/units-before; find /boot /etc/default/grub /etc/ssh /etc/lightdm /etc/initramfs-tools -type f | sort | xargs md5sum >/root/files-before'"
 vm "curl -fsSL $url/raw/install/mint/boot.sh | OMARCHY_MINT_GIT_URL=$url OMARCHY_PACKAGES_REPO=$url bash" >"$run/install.log" 2>&1 ||
@@ -103,7 +111,11 @@ expect "pacman translator" "jq *" pacman -Q jq
 expect "sshd untouched" "active" systemctl is-active ssh
 expect "login screen lists Omarchy, not plain Hyprland" "cinnamon-wayland.desktop omarchy.desktop" "ls /usr/share/wayland-sessions | xargs"
 expect "every package resolves" "" "sudo apt-get check 2>&1 | grep -iE '^E:|unmet'"
+expect "first login finished" "ok active" "for _ in {1..30}; do omarchy-done check first-run-user && break; sleep 1; done; omarchy-done check first-run-user && echo ok \$(systemctl --user is-active omarchy-sleep-lock)"
+expect "home folder as Cinnamon left it" "$(<"$run/home-before")" "$home"
 sleep 8; screenshot omarchy
+expect "changing the theme" "0" "omarchy-theme-set catppuccin >/dev/null 2>&1; echo \$?"
+expect "no theme step failed" "" "grep -iE 'fail|not found|no such' ~/.local/state/omarchy/theme-set.log"
 
 locked="omarchy-hyprland-session-locked && echo locked || echo unlocked"
 omarchy omarchy-system-lock; sleep 3
@@ -140,7 +152,7 @@ if wait_for 90 vm 'pgrep -u omarchy -x cinnamon'; then say "ok: Cinnamon still s
 sleep 12; screenshot cinnamon
 # This ssh connection keeps the user's systemd and D-Bus running between the two sessions.
 expect "Omarchy's environment does not reach Cinnamon" "" "systemctl --user show-environment | grep -E '^(HYPR|WAYLAND_DISPLAY|OZONE|QT_QPA|MOZ_ENABLE_WAYLAND|OMARCHY)'"
-expect "nothing of Omarchy keeps running in Cinnamon" "" "ps -u omarchy -o args= | grep -E '^[^ ]*(Hyprland|quickshell|owed|folio|xdg-desktop-portal-hyprland)( |$)'"
+expect "nothing of Omarchy keeps running in Cinnamon" "" "ps -u omarchy -o args= | grep -E '^[^ ]*(Hyprland|quickshell|owed|folio|xdg-desktop-portal-hyprland)( |$)|omarchy-system-sleep'"
 
 say "uninstalling"
 vm '~/.local/share/omarchy-mint/install/ubuntu/uninstall.sh --purge-packages' >"$run/uninstall.log" 2>&1 || { say "FAIL: uninstall"; tail -5 "$run/uninstall.log"; failed=1; }

@@ -208,6 +208,10 @@ sudo mkdir -p /usr/share/omarchy /usr/share/omarchy-hidden-sessions
 for dir in agents applications bin config default docs icons migrations migrations-ubuntu shell; do
   [[ -d "$REPO_ROOT/$dir" ]] && sudo rsync -a --delete "$REPO_ROOT/$dir/" "/usr/share/omarchy/$dir/"
 done
+# Of install/, only what the desktop itself runs.
+for f in install/helpers/{as-root,browser-policy}.sh install/user/first-run/welcome.sh install/ubuntu/first-login.sh; do
+  sudo install -Dm644 "$REPO_ROOT/$f" "/usr/share/omarchy/$f"
+done
 for f in icon.png icon.txt logo.svg logo.txt version VERSION; do
   [[ -f "$REPO_ROOT/$f" ]] && sudo cp -f "$REPO_ROOT/$f" "/usr/share/omarchy/$f"
 done

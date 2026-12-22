@@ -53,6 +53,8 @@ while :; do
   kill -0 "$hyprland" 2>/dev/null || break
 done
 
+systemctl --user stop omarchy-sleep-lock.service 2>/dev/null || true
+
 mapfile -t added < <(LC_ALL=C comm -13 <(echo "$before") <(published))
 if (( ${#added[@]} )); then
   # D-Bus cannot forget a variable, only empty it.

@@ -103,6 +103,11 @@ hl.config({
   animations = {
     enabled = false,
   },
+  -- X11 sockets live in the shared /tmp. If the desktop's /tmp/.X0-lock is gone,
+  -- a nested Xwayland takes over the desktop's X0 and deletes it on exit.
+  xwayland = {
+    enabled = false,
+  },
 })
 EOF
 

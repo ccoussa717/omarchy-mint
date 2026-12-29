@@ -3,7 +3,7 @@
 Omarchy for Linux Mint has its own version numbers. Each entry names the
 [Omarchy release](https://github.com/omacom/omarchy/releases) it is built on.
 
-## 0.2.0 Beta (unreleased)
+## 0.2.0 Beta (2026-12-28)
 
 Based on Omarchy 4.6.3, from [Omarchy for Ubuntu](https://github.com/ccoussa717/omarchy-ubuntu) 0.3.0.
 

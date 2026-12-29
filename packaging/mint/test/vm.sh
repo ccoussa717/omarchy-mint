@@ -113,7 +113,7 @@ enter() { # The desktop, and what it shows while Hyprland's 15 second warnings w
 }
 theme="cat ~/.local/state/omarchy/current/theme.name"
 say "installing with the one-line installer"
-vm "sudo sh -c 'dpkg-query -W >/root/packages-before; systemctl list-unit-files --state=enabled --no-legend >/root/units-before; find /boot /etc/default/grub /etc/ssh /etc/lightdm /etc/initramfs-tools -type f | sort | xargs md5sum >/root/files-before'"
+vm "sudo sh -c 'dpkg-query -W >/root/packages-before; systemctl list-unit-files --state=enabled --no-legend >/root/units-before; find /boot /etc/default/grub /etc/ssh /etc/lightdm /etc/initramfs-tools -type f ! -name 99-test.conf | sort | xargs md5sum >/root/files-before'"
 install install
 if [[ $mode != fresh ]]; then
   say "logging in to $FROM, then moving to $version"

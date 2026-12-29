@@ -221,6 +221,9 @@
   "hyprland": [
     "hyprland"
   ],
+  "hyprland-guiutils": [
+    "hyprland-guiutils"
+  ],
   "hyprland-protocols": [
     "hyprland-protocols"
   ],

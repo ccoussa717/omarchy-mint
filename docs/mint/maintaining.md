@@ -21,7 +21,9 @@ commit. Then test and release.
 
 ```bash
 packaging/mint/test/image.sh linuxmint-27-cinnamon-64bit.iso   # once per Mint release
-packaging/mint/test/vm.sh
+packaging/mint/test/vm.sh             # a clean install
+packaging/mint/test/vm.sh upgrade     # from the released 0.1.0, with omarchy update
+packaging/mint/test/vm.sh reinstall   # from 0.1.0 with Arch's pacman, with the installer
 ```
 
 `image.sh` runs Mint's own installer unattended in a VM. `vm.sh` installs the

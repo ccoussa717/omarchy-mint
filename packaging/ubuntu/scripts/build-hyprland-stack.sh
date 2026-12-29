@@ -23,6 +23,7 @@ install_or_build_cmake() {
   local desc="$4"
   local ldcfg="${5:-1}"
   local extra_cmake="${6:-}"
+  local depends="${7:-}"
   local deb_ver="${ver}-$(pkg_rev "$name")"
   local deb_file="$OUT_DIR/${name}_${deb_ver}_${ARCH}.deb"
 
@@ -58,7 +59,7 @@ install_or_build_cmake() {
     hyprgraphics) ubuntu_repl="libhyprgraphics4" ;;
     aquamarine)   ubuntu_repl="libaquamarine9" ;;
   esac
-  make_deb "$name" "$deb_ver" "$ARCH" "$work/stage" "$OUT_DIR" "$desc" "" "$ubuntu_repl" "$ubuntu_repl" "$ubuntu_repl" "$ldcfg"
+  make_deb "$name" "$deb_ver" "$ARCH" "$work/stage" "$OUT_DIR" "$desc" "$depends" "$ubuntu_repl" "$ubuntu_repl" "$ubuntu_repl" "$ldcfg"
   dpkg -i --force-overwrite "$deb_file"
   rm -rf "$work"
 }
@@ -298,6 +299,11 @@ build_titlebars
 install_or_build_cmake "hyprtoolkit" "$(pkg_ver hyprtoolkit)" \
   "https://github.com/hyprwm/hyprtoolkit/archive/refs/tags/v$(pkg_ver hyprtoolkit).tar.gz" \
   "Modern C++ Wayland-native GUI toolkit for Hyprland" 1
+
+# 10.6. hyprland-guiutils (Hyprland's dialogs; it warns at login when they are missing)
+install_or_build_cmake "hyprland-guiutils" "$(pkg_ver hyprland-guiutils)" \
+  "https://github.com/hyprwm/hyprland-guiutils/archive/refs/tags/v$(pkg_ver hyprland-guiutils).tar.gz" \
+  "Hyprland GUI utilities" 0 "" "hyprtoolkit, hyprlang, hyprutils"
 
 # 11. xdg-desktop-portal-hyprland
 install_or_build_cmake "xdg-desktop-portal-hyprland" "$(pkg_ver xdg-desktop-portal-hyprland)" \

@@ -1,10 +1,10 @@
 # Omarchy for Linux Mint 27
 
-**Version 0.1.0 Beta**, based on Omarchy 4.6.1 · [Changelog](CHANGELOG.md) · [Releases](https://github.com/ccoussa717/omarchy-mint/releases)
+**Version 0.2.0 Beta**, based on Omarchy 4.6.3 · [Changelog](CHANGELOG.md) · [Releases](https://github.com/ccoussa717/omarchy-mint/releases)
 
-> **An open-source port of [Omarchy Quattro](https://github.com/omacom/omarchy) (`v4.6.1`) to Linux Mint 27, installed next to Cinnamon.**
+> **An open-source port of [Omarchy Quattro](https://github.com/omacom/omarchy) (`v4.6.3`) to Linux Mint 27, installed next to Cinnamon.**
 
-This repository brings the **Omarchy Quattro** desktop to **Linux Mint 27**: Hyprland, Quickshell, the 3D Theme Carousel with all 24 themes, the top bar, dock and menu, the `omarchy` command, and Omarchy's own apps. Mint 27 is built on Ubuntu 26.04, so this port builds on [Omarchy for Ubuntu](https://github.com/ccoussa717/omarchy-ubuntu) and uses its **32 prebuilt `.deb` packages**.
+This repository brings the **Omarchy Quattro** desktop to **Linux Mint 27**: Hyprland, Quickshell, the 3D Theme Carousel with all 24 themes, the top bar, dock and menu, the `omarchy` command, and Omarchy's own apps. Mint 27 is built on Ubuntu 26.04, so this port builds on [Omarchy for Ubuntu](https://github.com/ccoussa717/omarchy-ubuntu) and uses its **33 prebuilt `.deb` packages**.
 
 > **This is a beta.** It is tested on the Cinnamon edition in a virtual machine. Real graphics cards, the MATE and Xfce editions, fingerprint readers and Bluetooth pairing are untested. Please [report what breaks](https://github.com/ccoussa717/omarchy-mint/issues).
 
@@ -31,7 +31,7 @@ This repository brings the **Omarchy Quattro** desktop to **Linux Mint 27**: Hyp
 Linux Mint 22 and older, and LMDE, have older libraries that Omarchy cannot run on. The installer stops there without changing anything. [Upgrade to Mint 27](https://linuxmint-user-guide.readthedocs.io/en/latest/upgrade-to-mint-27.html) first.
 
 ### Option 1: One-Line `curl` Installer (Fastest)
-Clones this repository to `~/.local/share/omarchy-mint`, downloads the 32 prebuilt `.deb` packages, installs everything, and adds **Omarchy** to the login screen:
+Clones this repository to `~/.local/share/omarchy-mint`, downloads the 33 prebuilt `.deb` packages, installs everything, and adds **Omarchy** to the login screen:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ccoussa717/omarchy-mint/mint/install/mint/boot.sh | bash
@@ -47,7 +47,7 @@ cd omarchy-mint
 ```
 The installer downloads the `.deb` bundle from [Omarchy for Ubuntu's releases](https://github.com/ccoussa717/omarchy-ubuntu/releases) and checks it against the SHA256 digest in [`packaging/ubuntu/release.sha256`](packaging/ubuntu/release.sha256) before unpacking it.
 
-### Option 3: Build All 32 `.deb` Packages From Source (Docker)
+### Option 3: Build All 33 `.deb` Packages From Source (Docker)
 ```bash
 git clone --branch mint https://github.com/ccoussa717/omarchy-mint.git
 cd omarchy-mint
@@ -75,7 +75,9 @@ omarchy update
 
 This updates your Linux Mint packages and installs the newest release of this port. An update icon appears in the bar when a release is out. Updating never reboots the machine; it tells you when a restart or a new login is needed.
 
-`omarchy version` shows the Omarchy version and the version of this port, for example `4.6.1 (Mint port 0.1.0)`.
+**On 0.1.0 with Arch's own `pacman` installed?** Run the one-line installer above once. 0.1.0 cannot update itself on such a machine.
+
+`omarchy version` shows the Omarchy version and the version of this port, for example `4.6.3 (Mint port 0.2.0)`.
 
 ---
 
@@ -107,11 +109,11 @@ Plugins run unsandboxed code by their authors, so add only those you trust.
 
 ---
 
-## What's Included (32 Prebuilt `.deb` Packages)
+## What's Included (33 Prebuilt `.deb` Packages)
 
 These are the packages of [Omarchy for Ubuntu](https://github.com/ccoussa717/omarchy-ubuntu), unchanged.
 
-### Core Quattro Wayland & Shell Stack (15 `.deb`s)
+### Core Quattro Wayland & Shell Stack (16 `.deb`s)
 | Package | Version | Notes |
 | :--- | :--- | :--- |
 | `hyprland` | `0.57.2` | Built with Lua config engine + all upstream Omarchy patches |
@@ -119,7 +121,8 @@ These are the packages of [Omarchy for Ubuntu](https://github.com/ccoussa717/oma
 | `quickshell` | `0.3.2.r7.g2b4501a` | Powers Omarchy's top bar, dock, menu, OSD, notifications & 3D Theme Carousel (Qt 6.10.2) |
 | `omarchy-hyprland-titlebars` | `0.7.4` | Native Omarchy Hyprland titlebar plugin |
 | `xdg-desktop-portal-hyprland` | `1.5.0` | Screenshare & portal backend matched to Hyprland `0.57.2` |
-| `hyprtoolkit`, `hyprpicker`, `hyprsunset`, `hyprutils`, `hyprgraphics`, `hyprlang`, `hyprcursor`, `hyprwire`, `hyprland-protocols`, `hyprwayland-scanner` | Quattro `v4.6.1` | Full matched Hyprland ecosystem libraries & tools |
+| `hyprland-guiutils` | `0.2.2` | Hyprland's own dialogs, such as "app not responding" |
+| `hyprtoolkit`, `hyprpicker`, `hyprsunset`, `hyprutils`, `hyprgraphics`, `hyprlang`, `hyprcursor`, `hyprwire`, `hyprland-protocols`, `hyprwayland-scanner` | Quattro `v4.6.3` | Full matched Hyprland ecosystem libraries & tools |
 
 ### Native Companion Apps, Fonts & Themes (17 `.deb`s)
 | Package | Version | Purpose |
@@ -128,9 +131,9 @@ These are the packages of [Omarchy for Ubuntu](https://github.com/ccoussa717/oma
 | **`hype`** | `0.7.1` | Markdown-native slide deck builder & presenter (`hype open`) |
 | **`monologue`** | `0.4.1` | Native webcam & audio recorder |
 | **`disktree`** | `0.11.0` | Fast visual disk-usage treemap utility |
-| **`omawrite`**, **`omaview`**, **`omacalc`**, **`omasnap`** | Quattro `v4.6.1` | Omarchy writer, image viewer, calculator & screenshot suite |
-| **`owe`** (`0.2.21`), **`qtengine`** (`0.2.4`), **`ttfx`** (`0.5.1`) | Quattro `v4.6.1` | Wallpaper engine, Qt theming engine & terminal text effects |
-| **`omarchy-local-ai`** (`0.25.0`), **`omarchy-screensaver`** (`1.3.1`) | Quattro `v4.6.1` | Local AI integration & screensaver |
+| **`omawrite`**, **`omaview`**, **`omacalc`**, **`omasnap`** | Quattro `v4.6.3` | Omarchy writer, image viewer, calculator & screenshot suite |
+| **`owe`** (`0.2.21`), **`qtengine`** (`0.2.4`), **`ttfx`** (`0.5.1`) | Quattro `v4.6.3` | Wallpaper engine, Qt theming engine & terminal text effects |
+| **`omarchy-local-ai`** (`0.25.0`), **`omarchy-screensaver`** (`1.3.1`) | Quattro `v4.6.3` | Local AI integration & screensaver |
 | **`ttf-jetbrains-mono-nerd-basic`** | `3.5.1` | JetBrainsMono Nerd Font glyphs + `omarchy.ttf` + `50-omarchy.conf` |
 | **`omarchy-themes-backgrounds`**, **`omarchy-themes-intros`**, **`omarchy-themes-loops`** | `2026.12` | Complete 24-theme media library (stills, intro videos & live wallpaper loops) |
 
@@ -160,7 +163,7 @@ Remove the Omarchy session, fonts, and `/usr/share/omarchy` (leaves Cinnamon, ot
 ~/.local/share/omarchy-mint/install/ubuntu/uninstall.sh
 ```
 
-To also uninstall all 32 Omarchy `.deb` packages:
+To also uninstall all 33 Omarchy `.deb` packages:
 ```bash
 ~/.local/share/omarchy-mint/install/ubuntu/uninstall.sh --purge-packages
 ```
@@ -169,7 +172,7 @@ To also uninstall all 32 Omarchy `.deb` packages:
 
 ## Upstream Omarchy Manual & Credits
 
-This project is an independent Linux Mint port of [**Omarchy**](https://omarchy.org) by DHH and the [omacom/omarchy](https://github.com/omacom/omarchy) contributors (based on `v4.6.1`). It is not affiliated with Omarchy or Linux Mint.
+This project is an independent Linux Mint port of [**Omarchy**](https://omarchy.org) by DHH and the [omacom/omarchy](https://github.com/omacom/omarchy) contributors (based on `v4.6.3`). It is not affiliated with Omarchy or Linux Mint.
 
 The full upstream Omarchy Manual is included in [`manual/`](manual/):
 - [Welcome to Omarchy!](manual/01-welcome-to-omarchy.md)

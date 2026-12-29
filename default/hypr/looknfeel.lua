@@ -127,6 +127,8 @@ hl.config({
 
   misc = {
     disable_hyprland_logo = true,
+    -- install/ubuntu/omarchy-session runs Hyprland without start-hyprland on purpose.
+    disable_watchdog_warning = true,
     disable_splash_rendering = true,
     background_color = "rgb(000000)",
     disable_scale_notification = true,

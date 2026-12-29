@@ -11,7 +11,7 @@ DATABASES = ["https://stable-mirror.omarchy.org/extra/os/x86_64/extra.db",
              "https://pkgs.omarchy.org/stable/x86_64/omarchy.db"]
 ARCH_NAME = {"disktree": "disktree-bin"}
 # These link to each other, so a new version of one means rebuilding all.
-STACK = {"aquamarine", "hyprcursor", "hyprgraphics", "hyprland", "hyprlang", "hyprpicker", "hyprsunset", "hyprtoolkit",
+STACK = {"aquamarine", "hyprcursor", "hyprgraphics", "hyprland", "hyprland-guiutils", "hyprlang", "hyprpicker", "hyprsunset", "hyprtoolkit",
          "hyprutils", "hyprwayland-scanner", "hyprwire", "omarchy-hyprland-titlebars", "xdg-desktop-portal-hyprland"}
 
 

@@ -9,6 +9,9 @@ export XDG_SESSION_DESKTOP="Hyprland"
 export XDG_SESSION_TYPE="wayland"
 export QT_QPA_PLATFORM="wayland;xcb"
 export QT_QPA_PLATFORMTHEME="qtengine"
+# In the video group the session would go through seatd, and Ubuntu restarts that
+# after some updates, which freezes the screen. It never restarts logind.
+export LIBSEAT_BACKEND=logind
 
 # Pick config path without clobbering another Hyprland desktop (e.g., Noctalia using hyprland.conf)
 HYPR_CFG="$HOME/.config/hypr/hyprland.lua"
@@ -30,8 +33,7 @@ elif [[ ! -f "$HYPR_CFG" ]]; then
 fi
 
 # Ensure user has an initial Omarchy theme applied before shell startup
-if [[ ! -e "$HOME/.config/omarchy/current/theme" ]]; then
-  mkdir -p "$HOME/.config/omarchy/current"
+if [[ ! -e "$HOME/.local/state/omarchy/current/theme" ]]; then
   "$OMARCHY_PATH/bin/omarchy-theme-set" "tokyo-night" 2>/dev/null || true
 fi
 
@@ -42,7 +44,10 @@ fi
 published() { systemctl --user show-environment 2>/dev/null | sed -nE 's/^([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' | LC_ALL=C sort; }
 before="$(published)"
 
-# Start Hyprland with explicit Lua config so side-by-side sessions coexist cleanly
+# Start Hyprland with explicit Lua config so side-by-side sessions coexist cleanly.
+# Not through start-hyprland: after a crash that restarts it in safe mode, which ignores
+# --config. A session that was locked would then stay locked, with only a text console to unlock it.
+# This way a crash ends the session, and the login screen comes back.
 systemd-cat --identifier=omarchy-session /usr/bin/Hyprland --config "$HYPR_CFG" <&0 &
 hyprland=$!
 trap 'kill -TERM "$hyprland" 2>/dev/null || true' TERM HUP INT

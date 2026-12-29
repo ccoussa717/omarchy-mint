@@ -27,7 +27,7 @@ sudo fc-cache -f >/dev/null 2>&1 || true
 
 if [[ "${1:-}" == "--purge-packages" ]]; then
   sudo apt-get remove -y \
-    omarchy-hyprland-titlebars hyprland aquamarine hyprutils hyprgraphics \
+    omarchy-hyprland-titlebars hyprland hyprland-guiutils aquamarine hyprutils hyprgraphics \
     hyprlang hyprcursor hyprwire hyprtoolkit hyprland-protocols hyprwayland-scanner \
     xdg-desktop-portal-hyprland hyprpicker hyprsunset quickshell \
     folio hype monologue disktree omawrite omaview omacalc omasnap owe qtengine \

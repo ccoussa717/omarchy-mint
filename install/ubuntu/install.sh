@@ -162,7 +162,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "
   libvulkan1 libwayland-client0 libwayland-egl1 libwayland-server0 libwebp7 \
   libxcb-composite0 libxcb-errors0 libxcb-res0 libxkbcommon-tools libxkbcommon-x11-0 libxkbcommon0 libzip5 mesa-vulkan-drivers \
   neovim pamixer pipewire pipewire-alsa pipewire-pulse plocate polkitd \
-  power-profiles-daemon python-is-python3 python3 python3-gi qml6-module-qt-labs-folderlistmodel \
+  power-profiles-daemon pulseaudio-utils python-is-python3 python3 python3-gi qml6-module-qt-labs-folderlistmodel \
   qml6-module-qt-labs-platform qml6-module-qt5compat-graphicaleffects \
   qml6-module-qtmultimedia qml6-module-qtqml-workerscript qml6-module-qtquick \
   qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
@@ -223,6 +223,9 @@ if dpkg --compare-versions "$(dpkg-query -W -f '${Version}' foot)" lt 1.26; then
   sudo sed -i -e 's/^\[colors-dark\]$/[colors]/' -e '/^blur=/d' /usr/share/omarchy/default/themed/foot.ini.tpl
   sudo sed -i "/^  glass foot\.ini /,/status=1\$/c\\  glass foot.ini '' || status=1" /usr/share/omarchy/bin/omarchy-theme-set-glass
 fi
+# Omarchy hides the launcher entry Hermes makes for itself, in favor of its own package's.
+# Mint has no such package, so that entry is the only one.
+sudo sed -i -E '/^(hermes|com\.nousresearch\.hermes)$/d' /usr/share/omarchy/default/omarchy/launcher.hides
 # Merge themes WITHOUT deleting backgrounds/intros/loops provided by omarchy-themes-* .debs
 sudo rsync -a "$REPO_ROOT/themes/" "/usr/share/omarchy/themes/"
 sudo mkdir -p /usr/share/omarchy/packaging/ubuntu
@@ -286,7 +289,7 @@ sudo -u "$TARGET_USER" bash -c "
     done
   fi
 
-  mkdir -p \"\$HOME/.config/omarchy/current\" \"\$HOME/.config/qtengine\"
+  mkdir -p \"\$HOME/.config/omarchy\" \"\$HOME/.config/qtengine\"
 
   # Never clobber an existing non-Omarchy Hyprland config (e.g. Noctalia using hyprland.conf)
   if [[ -f \"\$HOME/.config/hypr/hyprland.conf\" && ! -f \"\$HOME/.config/hypr/hyprland.lua\" ]]; then
@@ -313,7 +316,7 @@ sudo -u "$TARGET_USER" bash -c "
   if (( ! $FRESH_INSTALL )); then /usr/share/omarchy/bin/omarchy-migrate; fi
 
   # Apply initial Omarchy theme
-  if [[ ! -e \"\$HOME/.config/omarchy/current/theme\" ]]; then
+  if [[ ! -e \"\$HOME/.local/state/omarchy/current/theme\" ]]; then
     /usr/share/omarchy/bin/omarchy-theme-set tokyo-night || true
   fi
 "

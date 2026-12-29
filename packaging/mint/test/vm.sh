@@ -4,6 +4,9 @@
 # checks, `omarchy update` to a mock release, then Cinnamon again and uninstalling.
 #
 #   vm.sh                             Against $OU_VM_WORK/mint.qcow2, from image.sh
+#   vm.sh upgrade                     Install the released 0.1.0 first, then `omarchy update`
+#   vm.sh reinstall                   The same with Arch's real pacman installed, which breaks
+#                                     0.1.0's update, so with the one-line installer
 #   PLUGIN_URLS=urls.txt vm.sh        Also install these plugins (one git URL a line)
 #   KEEP=1 vm.sh                      Leave the VM running
 #
@@ -13,8 +16,11 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 WORK="${OU_VM_WORK:-$HOME/vms/omarchy-mint-ci}"
-NAME="${NAME:-test}"
-port="${PORT:-2251}"
+mode="${1:-fresh}"
+case "$mode" in fresh) offset=0 ;; upgrade) offset=1 ;; reinstall) offset=2 ;; *) sed -n '2,16p' "$0"; exit 1 ;; esac
+FROM="${FROM:-v0.1.0}"
+NAME="${NAME:-$mode}"
+port="${PORT:-$((2251 + offset))}"
 run="$WORK/$NAME"
 server_port=$((port + 100))
 url="http://10.0.2.2:$server_port/omarchy-ubuntu"   # release-server.py's only path
@@ -22,7 +28,7 @@ version="$(git -C "$ROOT" show HEAD:VERSION)"
 upstream="$(git -C "$ROOT" show HEAD:packaging/ubuntu/UPSTREAM)"
 dist="$ROOT/packaging/ubuntu/dist"
 
-say() { echo "[$(date +%T)] $*"; }
+say() { echo "[$mode $(date +%T)] $*"; }
 vm() { ssh -i "$WORK/id_ed25519" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
   -o ConnectTimeout=5 -o ServerAliveInterval=15 -p "$port" omarchy@127.0.0.1 "$@"; }
 omarchy() { vm "export OMARCHY_PATH=/usr/share/omarchy OMARCHY_RELEASE_REPO=$url OMARCHY_PACKAGES_REPO=$url XDG_RUNTIME_DIR=/run/user/\$(id -u) HYPRLAND_INSTANCE_SIGNATURE=\$(ls -t /run/user/\$(id -u)/hypr 2>/dev/null | head -1) WAYLAND_DISPLAY=wayland-1 PATH=/usr/share/omarchy/bin:/usr/local/bin:\$PATH; $*"; }
@@ -49,18 +55,26 @@ login() {
 }
 
 # The packages come from Omarchy for Ubuntu's release: fetch the bundle once.
-read -r sha asset <"$ROOT/packaging/ubuntu/release.sha256"
 mkdir -p "$dist" "$run"
-packages="${asset#omarchy-ubuntu-debs-}"
-[[ -f $dist/$asset ]] || curl -fL --retry 3 -o "$dist/$asset" "https://github.com/ccoussa717/omarchy-ubuntu/releases/download/${packages%-amd64.tar.gz}/$asset"
-echo "$sha  $dist/$asset" | sha256sum --check --quiet
+bundle() { # COMMIT
+  local sha asset packages
+  read -r sha asset < <(git -C "$ROOT" show "$1:packaging/ubuntu/release.sha256")
+  packages="${asset#omarchy-ubuntu-debs-}"
+  [[ -f $dist/$asset ]] || curl -fL --retry 3 -o "$dist/$asset" "https://github.com/ccoussa717/omarchy-ubuntu/releases/download/${packages%-amd64.tar.gz}/$asset"
+  echo "$sha  $dist/$asset" | sha256sum --check --quiet
+}
+bundle HEAD
+[[ $mode == fresh ]] || bundle "$FROM"
 
 rm -rf "$run/repo.git" "$run/mock" "$run/disk.qcow2"
 git clone -q --bare "$ROOT" "$run/repo.git"
 git -C "$run/repo.git" tag -l 'v*' | xargs -r git -C "$run/repo.git" tag -d >/dev/null
-git -C "$run/repo.git" branch -qf mint "$(git -C "$ROOT" rev-parse HEAD)"
-git -C "$run/repo.git" branch -qf ubuntu mint   # the branch release-server.py serves files from
-git -C "$run/repo.git" tag "v$version" mint
+publish() { # COMMIT TAG
+  git -C "$run/repo.git" branch -qf mint "$(git -C "$ROOT" rev-parse "$1^{commit}")"
+  git -C "$run/repo.git" branch -qf ubuntu mint   # the branch release-server.py serves files from
+  git -C "$run/repo.git" tag "$2" mint
+}
+if [[ $mode == fresh ]]; then publish HEAD "v$version"; else publish "$FROM" "$FROM"; fi
 python3 "$ROOT/packaging/ubuntu/test/release-server.py" "$server_port" "$run/repo.git" "$dist" &
 server=$!
 
@@ -87,27 +101,55 @@ wait_for 90 vm 'pgrep -u omarchy -x cinnamon && test -d ~/Desktop' || { say "FAI
 sleep 5
 omarchy "$home" >"$run/home-before"
 
-say "installing $version with the one-line installer"
+install() { vm "curl -fsSL $url/raw/install/mint/boot.sh | OMARCHY_MINT_GIT_URL=$url OMARCHY_PACKAGES_REPO=$url bash" >"$run/$1.log" 2>&1 ||
+  { say "FAIL: installer"; tail -15 "$run/$1.log"; exit 1; }; }
+enter() { # The desktop, and what it shows while Hyprland's 15 second warnings would be up.
+  login omarchy
+  if ! wait_for 120 omarchy 'omarchy-plugin-list --json | jq -e length'; then
+    screenshot failed
+    say "FAIL: the desktop did not start"; vm 'journalctl -b --no-pager -t omarchy-session | tail -20; sudo tail -20 /var/log/lightdm/lightdm.log'; exit 1
+  fi
+  sleep 2; screenshot "$1"
+}
+theme="cat ~/.local/state/omarchy/current/theme.name"
+say "installing with the one-line installer"
 vm "sudo sh -c 'dpkg-query -W >/root/packages-before; systemctl list-unit-files --state=enabled --no-legend >/root/units-before; find /boot /etc/default/grub /etc/ssh /etc/lightdm /etc/initramfs-tools -type f | sort | xargs md5sum >/root/files-before'"
-vm "curl -fsSL $url/raw/install/mint/boot.sh | OMARCHY_MINT_GIT_URL=$url OMARCHY_PACKAGES_REPO=$url bash" >"$run/install.log" 2>&1 ||
-  { say "FAIL: installer"; tail -15 "$run/install.log"; exit 1; }
+install install
+if [[ $mode != fresh ]]; then
+  say "logging in to $FROM, then moving to $version"
+  enter before
+  expect "starts on $FROM" "* (Mint port ${FROM#v})" omarchy version
+  omarchy "for _ in {1..30}; do omarchy-done check first-run-user && break; sleep 1; done; omarchy-theme-set gruvbox" >/dev/null 2>&1 || true
+  publish HEAD "v$version"
+  if [[ $mode == upgrade ]]; then
+    expect "update offered" "omarchy-mint ${FROM#v} -> $version" omarchy-update-available
+    omarchy 'omarchy update -y' >"$run/upgrade.log" 2>&1 || { say "FAIL: omarchy update"; tail -15 "$run/upgrade.log"; failed=1; }
+  else
+    vm 'sudo rm -f /usr/local/bin/pacman; sudo apt-get install -y -qq pacman-package-manager >/dev/null 2>&1'
+    expect "pacman is the real one" /usr/bin/pacman command -v pacman
+    install reinstall
+  fi
+  expect "the theme survives the update" gruvbox "$theme"
+fi
 
 expect "boot, SSH and login screen files unchanged" "" "sudo md5sum --quiet -c /root/files-before 2>&1"
 expect "no package removed" "" "export LC_ALL=C; comm -23 <(sudo cut -f1 /root/packages-before | sort) <(dpkg-query -W | cut -f1 | sort)"
 expect "no service disabled" "" "export LC_ALL=C; comm -23 <(sudo awk '{print \$1}' /root/units-before | sort) <(systemctl list-unit-files --state=enabled --no-legend | awk '{print \$1}' | sort)"
 
 say "logging in to Omarchy through LightDM"
-login omarchy
-if ! wait_for 120 omarchy 'omarchy-plugin-list --json | jq -e length'; then
-  screenshot failed
-  say "FAIL: the desktop did not start"; vm 'journalctl -b --no-pager -t omarchy-session | tail -20; sudo tail -20 /var/log/lightdm/lightdm.log'; exit 1
-fi
+enter login
+[[ $mode == fresh ]] || expect "the theme survives a new login" gruvbox "$theme"
 expect "version" "${upstream#v} (Mint port $version)" omarchy version
 expect "packages match packages.tsv" "" "$(awk -F'\t' '!/^#/ { printf "[[ $(dpkg-query -W -f=\"\\${Version}\" %s) == \"%s-%s\" ]] || echo %s; ", $1, $2, $3, $1 }' "$ROOT/packaging/ubuntu/scripts/packages.tsv")"
 expect "no Omarchy file fails to load" "" "quickshell log -p /usr/share/omarchy/shell --newest 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'file:///usr/share/omarchy.*(Expected token|Unexpected token|not installed|unavailable|not a type)'"
 expect "no migrations left, none from Arch" "" "omarchy-migrate --pending; ls ~/.local/state/omarchy/migrations | grep -vxF -f <(ls /usr/share/omarchy/migrations-ubuntu)"
 expect "up to date" "Omarchy is up to date" omarchy-update-available
-expect "pacman translator" "jq *" pacman -Q jq
+# The installer leaves another pacman alone.
+[[ $mode == reinstall ]] || expect "pacman translator" "jq *" pacman -Q jq
+expect "Hermes is not hidden from the launcher" "0 btop" "echo \$(grep -ciE hermes /usr/share/omarchy/default/omarchy/launcher.hides) \$(grep -x btop /usr/share/omarchy/default/omarchy/launcher.hides)"
+# Hyprland warns at login without these two. Opening a dialog needs a GPU, which this VM lacks.
+expect "Hyprland finds its dialogs" "hyprland-dialog, part of hyprland-guiutils*" "hyprland-dialog --help | head -1"
+expect "no warning about start-hyprland" true "hyprctl getoption misc:disable_watchdog_warning -j | jq -r '.bool // (.int == 1)'"
 # Omarchy's menus install by Arch name. Mint has no snaps, and names Ubuntu only has as one.
 mapped="cut -f2 /usr/share/omarchy/packaging/ubuntu/pkg-map.tsv | tr ' ' '\n' | grep -vE '^(#|SKIP$|tailscale$|ubuntu_pkgs|$)' | grep -vxF -f <(cut -f1 /usr/share/omarchy/packaging/ubuntu/extras.tsv) | sort -u"
 expect "every mapped package exists on Mint" "" "$mapped | xargs apt-cache show 2>&1 >/dev/null | grep '^[EN]:'; $mapped | xargs apt-cache depends 2>/dev/null | grep 'Depends: snapd$'"
@@ -141,6 +183,16 @@ omarchy 'omarchy update -y' >"$run/update.log" 2>&1 || { say "FAIL: omarchy upda
 expect "updated" "${upstream#v} (Mint port $next)" omarchy version
 expect "up to date after updating" "Omarchy is up to date" omarchy-update-available
 if grep -q "Downloading prebuilt" "$run/update.log"; then say "FAIL: downloaded packages that were already installed"; failed=1; else say "ok: unchanged packages not downloaded again"; fi
+expect "the theme survives an update" catppuccin "$theme"
+
+# Someone who builds Arch packages by hand has the real one. It must not turn this into Arch.
+say "with Arch's own pacman installed"
+vm 'sudo rm -f /usr/local/bin/pacman; sudo apt-get install -y -qq pacman-package-manager >/dev/null 2>&1'
+expect "pacman is the real one" /usr/bin/pacman command -v pacman
+expect "version" "${upstream#v} (Mint port $next)" omarchy version
+expect "up to date" "Omarchy is up to date" omarchy-update-available
+omarchy 'omarchy update -y' >"$run/update-pacman.log" 2>&1 || { say "FAIL: omarchy update with pacman"; tail -15 "$run/update-pacman.log"; failed=1; }
+if grep -qiE "keyring|dua|paccache" "$run/update-pacman.log"; then say "FAIL: took Arch's update path"; failed=1; else say "ok: updates as Mint"; fi
 
 if [[ -n ${PLUGIN_URLS:-} ]]; then
   say "plugins"
@@ -148,6 +200,21 @@ if [[ -n ${PLUGIN_URLS:-} ]]; then
   vm 'bash plugins.sh' <"$PLUGIN_URLS" 2>&1 || failed=1
 fi
 
+# Library updates restart seatd.
+vm 'sudo systemctl restart seatd 2>/dev/null || true'; sleep 2
+expect "the screen survives a seatd restart" ok "timeout 10 grim /tmp/screen.png && echo ok"
+
+# A crash while locked has to bring the login screen back, not leave a lock that only a text console opens.
+login omarchy
+wait_for 120 omarchy 'omarchy-plugin-list --json | jq -e length' || { say "FAIL: no second login"; failed=1; }
+expect "the theme survives a new login" catppuccin "$theme"
+omarchy omarchy-system-lock || true; sleep 3
+expect "locked before the crash" locked "$locked"
+vm 'pkill -SEGV -o -x Hyprland'
+if wait_for 40 vm '! pgrep -x Hyprland && pgrep -f slick-greeter'; then say "ok: a crash while locked returns to the login screen"; else say "FAIL: a crash while locked"; failed=1; fi
+
+login omarchy
+wait_for 120 omarchy 'omarchy-plugin-list --json | jq -e length' || { say "FAIL: no login after a crash"; failed=1; }
 say "logging out from Omarchy's menu, then in to Cinnamon"
 omarchy omarchy-system logout || true
 if wait_for 20 vm '! pgrep -x Hyprland'; then say "ok: Log Out ends the session"; else say "FAIL: Log Out does nothing"; failed=1; fi

@@ -3,6 +3,17 @@
 Omarchy for Ubuntu has its own version numbers. Each entry names the
 [Omarchy release](https://github.com/omacom/omarchy/releases) it is built on.
 
+## 0.3.1 (unreleased)
+
+Based on Omarchy 4.6.3.
+
+### Fixed
+
+- Shift + Caps Lock is the compose key, as in Omarchy. The rule it needs was missing.
+  It applies in Omarchy only, not in your other desktops.
+- Logging out puts the power profile back to what it was. Omarchy picks one for the
+  whole machine, so another desktop could be left in performance mode.
+
 ## 0.3.0 (2026-12-28)
 
 Based on Omarchy 4.6.3.

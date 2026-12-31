@@ -117,6 +117,7 @@ if [[ $mode == fresh ]]; then
 else
   expect "Desktop, Templates and Public are back" "Desktop Public Templates 3" "cd; echo \$(ls -d Desktop Public Templates) \$(grep -cE '^XDG_(DESKTOP|TEMPLATES|PUBLICSHARE)_DIR=.\\\$HOME/[DTP]' .config/user-dirs.dirs)"
 fi
+expect "the compose key option is known" "" "journalctl --user -b -t omarchy-session | grep 'Unrecognized RMLVO'"
 expect "terminals accept the theme" "" "foot --check-config 2>&1; ghostty +validate-config 2>&1; grep -q theme ~/.config/btop/themes/current.theme || echo btop"
 vm "echo omarchy:omarchy | sudo chpasswd"
 locked="omarchy-hyprland-session-locked && echo locked || echo unlocked"
@@ -175,9 +176,16 @@ fi
 # Ubuntu restarts seatd after library updates.
 vm 'sudo systemctl restart seatd'; sleep 2
 expect "the screen survives a seatd restart" ok "timeout 10 grim /tmp/screen.png && echo ok"
+# Only a program in the session on the screen may change the profile, so Hyprland starts it.
+omarchy "hyprctl dispatch 'hl.dsp.exec_cmd(\"omarchy-powerprofiles-set autodetect power-saver\")' >/dev/null; sleep 3" || true
+expect "the power profile changes" power-saver powerprofilesctl get
+vm 'sudo systemctl mask --runtime --quiet getty@tty1' # no new login yet
 session=$(vm 'pgrep -o -x Hyprland')
 omarchy omarchy-system logout || true
 if [[ -n $session ]] && wait_for 20 vm "! kill -0 $session"; then say "ok: Log Out ends the session"; else say "FAIL: Log Out does nothing"; failed=1; fi
+sleep 2
+expect "the power profile is back after Log Out" balanced powerprofilesctl get
+vm 'sudo systemctl unmask --runtime --quiet getty@tty1; sudo systemctl restart getty@tty1'
 # The console logs in again by itself.
 wait_for 90 omarchy "omarchy-plugin-list --json | jq -e length"
 expect "the theme survives a new login" gruvbox "$theme"

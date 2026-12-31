@@ -213,6 +213,8 @@ fi
 # Omarchy hides the launcher entry Hermes makes for itself, in favor of its own package's.
 # Ubuntu has no such package, so that entry is the only one.
 sudo sed -i -E '/^(hermes|com\.nousresearch\.hermes)$/d' /usr/share/omarchy/default/omarchy/launcher.hides
+# The compose key on Shift + Caps Lock, for Omarchy's session only: see omarchy-session.
+sudo rsync -a --delete "$REPO_ROOT/etc/xkb/" /usr/share/omarchy/xkb/
 # Merge themes WITHOUT deleting backgrounds/intros/loops provided by omarchy-themes-* .debs
 sudo rsync -a "$REPO_ROOT/themes/" "/usr/share/omarchy/themes/"
 sudo mkdir -p /usr/share/omarchy/packaging/ubuntu

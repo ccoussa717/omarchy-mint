@@ -170,7 +170,7 @@ expect "first login finished" "ok active" "for _ in {1..30}; do omarchy-done che
 expect "home folder as Cinnamon left it" "$(<"$run/home-before")" "$home"
 sleep 8; screenshot omarchy
 expect "changing the theme" "0" "omarchy-theme-set catppuccin >/dev/null 2>&1; echo \$?"
-expect "the compose key option is known" "" "journalctl --user -b -t omarchy-session --since \"\$(ps -o lstart= -p \$(pgrep -o -x Hyprland))\" | grep 'Unrecognized RMLVO'"
+expect "the compose key option is known" "" "journalctl --user -b -t omarchy-session --since @\$((\$(date +%s) - \$(ps -o etimes= -p \$(pgrep -o -x Hyprland)) - 1)) | grep 'Unrecognized RMLVO'"
 expect "terminals accept the theme" "" "foot --check-config 2>&1; ghostty +validate-config 2>&1; grep -q theme ~/.config/btop/themes/current.theme || echo btop"
 expect "no theme step failed" "" "grep -iE 'fail|not found|no such' ~/.local/state/omarchy/theme-set.log"
 

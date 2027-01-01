@@ -133,6 +133,9 @@ expect "sshd untouched" "active" systemctl is-active ssh
 [[ $mode != fresh ]] || expect "system bus untouched" "" "dpkg-query -W -f '\${db:Status-Abbrev}' dbus-broker 2>/dev/null | grep ^ii"
 [[ $mode != upgrade ]] || expect "existing plugin adapted" "" "cd ~/.config/omarchy/plugins/nosignal.motion-wallpaper; grep -q 'u0066inal' Panel.qml || echo not adapted; git status --porcelain"
 
+# A capped VM takes longer than the five minutes after which an idle screen locks.
+expect "the screen stays awake" disabled omarchy-toggle-idle stay-awake
+
 theme="cat ~/.local/state/omarchy/current/theme.name"
 omarchy "omarchy-theme-set gruvbox" >/dev/null 2>&1 || true
 expect "the theme changes" gruvbox "$theme"
@@ -168,9 +171,11 @@ if [[ $mode == upgrade ]]; then
   git -C "$mock" -c user.name=t -c user.email=t@example.com commit -qam "Mock $next"
   git -C "$mock" tag "v$next"
   git -C "$mock" push -q origin ubuntu "v$next"
+  bar=$(vm 'pgrep -o -x quickshell')
   vm "OMARCHY_RELEASE_REPO=$url omarchy update -y" >"$run/update-ssh.log" 2>&1 ||
     { say "FAIL: omarchy update over SSH"; tail -15 "$run/update-ssh.log"; failed=1; }
   expect "updated over SSH" "$upstream (Ubuntu port $next)" omarchy version
+  expect "the bar restarted" yes "[[ \$(pgrep -o -x quickshell) != '$bar' ]] && echo yes"
   expect "the desktop still answers" ok "omarchy-plugin-list --json | jq -e length >/dev/null && echo ok"
 
   # Someone who builds Arch packages by hand has the real one. It must not turn this into Arch.

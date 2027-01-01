@@ -102,6 +102,8 @@ expect() {
   if [[ $got == $want ]]; then say "ok: $what"; else say "FAIL: $what: wanted '$want', got '${got:0:400}'"; failed=1; fi
 }
 expect "version" "$upstream (Ubuntu port $version)" omarchy version
+got=$(vm 'omarchy version' 2>&1) || true
+if [[ $got == "$upstream (Ubuntu port $version)" ]]; then say "ok: the omarchy command works over SSH"; else say "FAIL: omarchy over SSH: ${got:0:400}"; failed=1; fi
 expect "packages match packages.tsv" "" "$(awk -F'\t' '!/^#/ { printf "[[ $(dpkg-query -W -f=\"\\${Version}\" %s) == \"%s-%s\" ]] || echo %s; ", $1, $2, $3, $1 }' "$ROOT/packaging/ubuntu/scripts/packages.tsv")"
 expect "no Omarchy file fails to load" "" "quickshell log -p /usr/share/omarchy/shell --newest 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'file:///usr/share/omarchy.*(Expected token|Unexpected token|not installed|unavailable|not a type)'"
 expect "no migrations left, none from Arch" "" "omarchy-migrate --pending; ls ~/.local/state/omarchy/migrations | grep -vxF -f <(ls /usr/share/omarchy/migrations-ubuntu; cat ~/.migrations-before 2>/dev/null)"
@@ -155,6 +157,21 @@ if [[ $mode == upgrade ]]; then
   expect "the theme survives an update" gruvbox "$theme"
   expect "old releases cleaned up" "v$next" "ls ~/.cache/omarchy-ubuntu"
   if grep -q "Downloading prebuilt" "$run/update.log"; then say "FAIL: downloaded packages that were already installed"; failed=1; else say "ok: unchanged packages not downloaded again"; fi
+
+  # Plain SSH: none of the session's variables, and only the PATH a login gets.
+  previous=$next next="${version%.*}.$(( ${version##*.} + 2 ))"
+  say "publishing a mock $next and running omarchy update over SSH"
+  next_asset="omarchy-ubuntu-debs-v$next-amd64.tar.gz"
+  echo "$next" >"$mock/VERSION"
+  sed -i "s/omarchy-ubuntu-debs-v$previous-/omarchy-ubuntu-debs-v$next-/" "$mock/packaging/ubuntu/release.sha256"
+  ln -s "$ROOT/packaging/ubuntu/dist/$asset" "$run/assets/$next_asset"
+  git -C "$mock" -c user.name=t -c user.email=t@example.com commit -qam "Mock $next"
+  git -C "$mock" tag "v$next"
+  git -C "$mock" push -q origin ubuntu "v$next"
+  vm "OMARCHY_RELEASE_REPO=$url omarchy update -y" >"$run/update-ssh.log" 2>&1 ||
+    { say "FAIL: omarchy update over SSH"; tail -15 "$run/update-ssh.log"; failed=1; }
+  expect "updated over SSH" "$upstream (Ubuntu port $next)" omarchy version
+  expect "the desktop still answers" ok "omarchy-plugin-list --json | jq -e length >/dev/null && echo ok"
 
   # Someone who builds Arch packages by hand has the real one. It must not turn this into Arch.
   say "with Arch's own pacman installed"

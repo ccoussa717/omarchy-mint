@@ -3,6 +3,17 @@
 Omarchy for Ubuntu has its own version numbers. Each entry names the
 [Omarchy release](https://github.com/omacom/omarchy/releases) it is built on.
 
+## 0.3.2 (unreleased)
+
+Based on Omarchy 4.6.3.
+
+### Fixed
+
+- `omarchy update` and the other `omarchy` commands work over SSH and from your other
+  desktops. They answered `Unknown Omarchy command` anywhere outside Omarchy's own
+  session. To get this version from there, run `/usr/share/omarchy/bin/omarchy update`
+  in Omarchy, or the one-line installer.
+
 ## 0.3.1 (2027-01-01)
 
 Based on Omarchy 4.6.3.

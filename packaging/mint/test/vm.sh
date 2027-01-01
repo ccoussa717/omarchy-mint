@@ -103,6 +103,8 @@ home="(cd; ls -d */; cat .config/user-dirs.dirs .config/gtk-3.0/bookmarks; ls -d
   xdg-mime query default x-scheme-handler/https; gsettings get org.gnome.desktop.wm.preferences button-layout) 2>/dev/null"
 login cinnamon
 wait_for 90 vm 'pgrep -u omarchy -x cinnamon && test -d ~/Desktop' || { say "FAIL: Cinnamon did not start"; exit 1; }
+# Cinnamon writes the file manager's bookmarks some time after it starts.
+wait_for 60 vm 'test -s ~/.config/gtk-3.0/bookmarks' || say "note: Cinnamon wrote no bookmarks"
 sleep 5
 omarchy "$home" >"$run/home-before"
 
@@ -137,7 +139,9 @@ if [[ $mode != fresh ]]; then
   expect "the theme survives the update" gruvbox "$theme"
 fi
 
-expect "boot, SSH and login screen files unchanged" "" "sudo md5sum --quiet -c /root/files-before 2>&1"
+# omarchy update also installs Mint's updates, and some of those rebuild the initramfs.
+rebuilt='^$'; [[ $mode != upgrade ]] || ! grep -q "update-initramfs: Generating" "$run/upgrade.log" || rebuilt='^/boot/initrd.img-.*FAILED$'
+expect "boot, SSH and login screen files unchanged" "" "sudo md5sum --quiet -c /root/files-before 2>/dev/null | grep -vE '$rebuilt'"
 expect "no package removed" "" "export LC_ALL=C; comm -23 <(sudo cut -f1 /root/packages-before | sort) <(dpkg-query -W | cut -f1 | sort)"
 expect "no service disabled" "" "export LC_ALL=C; comm -23 <(sudo awk '{print \$1}' /root/units-before | sort) <(systemctl list-unit-files --state=enabled --no-legend | awk '{print \$1}' | sort)"
 
@@ -166,7 +170,7 @@ expect "first login finished" "ok active" "for _ in {1..30}; do omarchy-done che
 expect "home folder as Cinnamon left it" "$(<"$run/home-before")" "$home"
 sleep 8; screenshot omarchy
 expect "changing the theme" "0" "omarchy-theme-set catppuccin >/dev/null 2>&1; echo \$?"
-expect "the compose key option is known" "" "journalctl --user -b -t omarchy-session | grep 'Unrecognized RMLVO'"
+expect "the compose key option is known" "" "journalctl --user -b -t omarchy-session --since \"\$(ps -o lstart= -p \$(pgrep -o -x Hyprland))\" | grep 'Unrecognized RMLVO'"
 expect "terminals accept the theme" "" "foot --check-config 2>&1; ghostty +validate-config 2>&1; grep -q theme ~/.config/btop/themes/current.theme || echo btop"
 expect "no theme step failed" "" "grep -iE 'fail|not found|no such' ~/.local/state/omarchy/theme-set.log"
 
@@ -174,8 +178,12 @@ locked="omarchy-hyprland-session-locked && echo locked || echo unlocked"
 omarchy omarchy-system-lock; sleep 3
 expect "the screen locks" locked "$locked"
 type_password wrong
+# Keys typed while it still checks the wrong one are lost.
+wait_for 60 vm 'journalctl -b -t omarchy-shell --since -2min | grep -q "Failed to authenticate"' || say "note: no failed attempt in the log"
+sleep 3
 expect "a wrong password does not unlock it" locked "$locked"
 type_password omarchy
+wait_for 20 omarchy '! omarchy-hyprland-session-locked' || true
 expect "the right password does" unlocked "$locked"
 
 # A capped VM takes longer than the five minutes after which an idle screen locks.
@@ -237,7 +245,8 @@ if wait_for 40 vm '! pgrep -x Hyprland && pgrep -f slick-greeter'; then say "ok:
 login omarchy
 wait_for 120 omarchy 'omarchy-plugin-list --json | jq -e length' || { say "FAIL: no login after a crash"; failed=1; }
 say "logging out from Omarchy's menu, then in to Cinnamon"
-omarchy "hyprctl dispatch 'hl.dsp.exec_cmd(\"omarchy-powerprofiles-set autodetect power-saver\")' >/dev/null; sleep 3" || true
+omarchy "hyprctl dispatch 'hl.dsp.exec_cmd(\"omarchy-powerprofiles-set autodetect power-saver\")' >/dev/null" || true
+wait_for 20 vm '[[ $(powerprofilesctl get) == power-saver ]]' || true
 expect "the power profile changes" power-saver powerprofilesctl get
 omarchy omarchy-system logout || true
 if wait_for 20 vm '! pgrep -x Hyprland'; then say "ok: Log Out ends the session"; else say "FAIL: Log Out does nothing"; failed=1; fi

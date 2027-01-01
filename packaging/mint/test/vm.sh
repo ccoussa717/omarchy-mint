@@ -42,6 +42,11 @@ expect() {
   # shellcheck disable=SC2053
   if [[ $got == $want ]]; then say "ok: $what"; else say "FAIL: $what: wanted '$want', got '${got:0:400}'"; failed=1; fi
 }
+# As a person types it over SSH: none of the session's variables, and only a login's PATH.
+over_ssh() {
+  local got; got=$(vm 'omarchy version' 2>&1) || true
+  if [[ $got == "$2" ]]; then say "ok: $1"; else say "FAIL: $1: ${got:0:400}"; failed=1; fi
+}
 cleanup() {
   if [[ ${KEEP:-0} == 1 ]]; then say "VM left running: ssh -i $WORK/id_ed25519 -p $port omarchy@127.0.0.1"; wait; fi
   [[ -z ${server:-} ]] || kill "$server" 2>/dev/null || true
@@ -140,6 +145,7 @@ say "logging in to Omarchy through LightDM"
 enter login
 [[ $mode == fresh ]] || expect "the theme survives a new login" gruvbox "$theme"
 expect "version" "${upstream#v} (Mint port $version)" omarchy version
+over_ssh "the omarchy command works over SSH" "${upstream#v} (Mint port $version)"
 expect "packages match packages.tsv" "" "$(awk -F'\t' '!/^#/ { printf "[[ $(dpkg-query -W -f=\"\\${Version}\" %s) == \"%s-%s\" ]] || echo %s; ", $1, $2, $3, $1 }' "$ROOT/packaging/ubuntu/scripts/packages.tsv")"
 expect "no Omarchy file fails to load" "" "quickshell log -p /usr/share/omarchy/shell --newest 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'file:///usr/share/omarchy.*(Expected token|Unexpected token|not installed|unavailable|not a type)'"
 expect "no migrations left, none from Arch" "" "omarchy-migrate --pending; ls ~/.local/state/omarchy/migrations | grep -vxF -f <(ls /usr/share/omarchy/migrations-ubuntu)"
@@ -160,6 +166,7 @@ expect "first login finished" "ok active" "for _ in {1..30}; do omarchy-done che
 expect "home folder as Cinnamon left it" "$(<"$run/home-before")" "$home"
 sleep 8; screenshot omarchy
 expect "changing the theme" "0" "omarchy-theme-set catppuccin >/dev/null 2>&1; echo \$?"
+expect "the compose key option is known" "" "journalctl --user -b -t omarchy-session | grep 'Unrecognized RMLVO'"
 expect "terminals accept the theme" "" "foot --check-config 2>&1; ghostty +validate-config 2>&1; grep -q theme ~/.config/btop/themes/current.theme || echo btop"
 expect "no theme step failed" "" "grep -iE 'fail|not found|no such' ~/.local/state/omarchy/theme-set.log"
 
@@ -170,6 +177,9 @@ type_password wrong
 expect "a wrong password does not unlock it" locked "$locked"
 type_password omarchy
 expect "the right password does" unlocked "$locked"
+
+# A capped VM takes longer than the five minutes after which an idle screen locks.
+expect "the screen stays awake" disabled omarchy-toggle-idle stay-awake
 
 next="${version%.*}.$(( ${version##*.} + 1 ))"
 say "publishing a mock $next and running omarchy update"
@@ -184,6 +194,17 @@ expect "updated" "${upstream#v} (Mint port $next)" omarchy version
 expect "up to date after updating" "Omarchy is up to date" omarchy-update-available
 if grep -q "Downloading prebuilt" "$run/update.log"; then say "FAIL: downloaded packages that were already installed"; failed=1; else say "ok: unchanged packages not downloaded again"; fi
 expect "the theme survives an update" catppuccin "$theme"
+
+next="${version%.*}.$(( ${version##*.} + 2 ))"
+say "publishing a mock $next and running omarchy update over SSH"
+echo "$next" >"$run/mock/VERSION"
+git -C "$run/mock" -c user.name=t -c user.email=t@example.com commit -qam "Mock $next"
+git -C "$run/mock" tag "v$next"
+git -C "$run/mock" push -q origin mint "v$next"
+bar=$(vm 'pgrep -o -x quickshell')
+vm "OMARCHY_RELEASE_REPO=$url OMARCHY_PACKAGES_REPO=$url omarchy update -y" >"$run/update-ssh.log" 2>&1 || { say "FAIL: omarchy update over SSH"; tail -15 "$run/update-ssh.log"; failed=1; }
+expect "updated over SSH" "${upstream#v} (Mint port $next)" omarchy version
+expect "the bar restarted" yes "[[ \$(pgrep -o -x quickshell) != '$bar' ]] && echo yes"
 
 # Someone who builds Arch packages by hand has the real one. It must not turn this into Arch.
 say "with Arch's own pacman installed"
@@ -216,11 +237,16 @@ if wait_for 40 vm '! pgrep -x Hyprland && pgrep -f slick-greeter'; then say "ok:
 login omarchy
 wait_for 120 omarchy 'omarchy-plugin-list --json | jq -e length' || { say "FAIL: no login after a crash"; failed=1; }
 say "logging out from Omarchy's menu, then in to Cinnamon"
+omarchy "hyprctl dispatch 'hl.dsp.exec_cmd(\"omarchy-powerprofiles-set autodetect power-saver\")' >/dev/null; sleep 3" || true
+expect "the power profile changes" power-saver powerprofilesctl get
 omarchy omarchy-system logout || true
 if wait_for 20 vm '! pgrep -x Hyprland'; then say "ok: Log Out ends the session"; else say "FAIL: Log Out does nothing"; failed=1; fi
+sleep 2
+expect "the power profile is back after Log Out" balanced powerprofilesctl get
 login cinnamon
 if wait_for 90 vm 'pgrep -u omarchy -x cinnamon'; then say "ok: Cinnamon still starts"; else say "FAIL: Cinnamon does not start"; failed=1; fi
 sleep 12; screenshot cinnamon
+over_ssh "the omarchy command works while in Cinnamon" "${upstream#v} (Mint port $next)"
 # This ssh connection keeps the user's systemd and D-Bus running between the two sessions.
 expect "Omarchy's environment does not reach Cinnamon" "" "systemctl --user show-environment | grep -E '^(HYPR|WAYLAND_DISPLAY|OZONE|QT_QPA|MOZ_ENABLE_WAYLAND|OMARCHY)'"
 expect "nothing of Omarchy keeps running in Cinnamon" "" "ps -u omarchy -o args= | grep -E '^[^ ]*(Hyprland|quickshell|owed|folio|xdg-desktop-portal-hyprland)( |$)|omarchy-system-[s]leep'"

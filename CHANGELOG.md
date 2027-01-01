@@ -3,6 +3,21 @@
 Omarchy for Linux Mint has its own version numbers. Each entry names the
 [Omarchy release](https://github.com/omacom/omarchy/releases) it is built on.
 
+## 0.2.1 Beta (unreleased)
+
+Based on Omarchy 4.6.3, from [Omarchy for Ubuntu](https://github.com/ccoussa717/omarchy-ubuntu) 0.3.2.
+
+### Fixed
+
+- `omarchy update` and the other `omarchy` commands work over SSH and from Cinnamon.
+  They answered `Unknown Omarchy command` anywhere outside Omarchy's own session. To
+  get this version, run `omarchy update` inside Omarchy, or the one-line installer
+  from anywhere else.
+- Shift + Caps Lock is the compose key, as in Omarchy. The rule it needs was missing.
+  It applies in Omarchy only, not in Cinnamon.
+- Logging out puts the power profile back to what it was. Omarchy picks one for the
+  whole machine, so Cinnamon could be left in performance mode.
+
 ## 0.2.0 Beta (2026-12-28)
 
 Based on Omarchy 4.6.3, from [Omarchy for Ubuntu](https://github.com/ccoussa717/omarchy-ubuntu) 0.3.0.

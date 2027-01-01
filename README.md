@@ -1,6 +1,6 @@
 # Omarchy for Linux Mint 27
 
-**Version 0.2.0 Beta**, based on Omarchy 4.6.3 · [Changelog](CHANGELOG.md) · [Releases](https://github.com/ccoussa717/omarchy-mint/releases)
+**Version 0.2.1 Beta**, based on Omarchy 4.6.3 · [Changelog](CHANGELOG.md) · [Releases](https://github.com/ccoussa717/omarchy-mint/releases)
 
 > **An open-source port of [Omarchy Quattro](https://github.com/omacom/omarchy) (`v4.6.3`) to Linux Mint 27, installed next to Cinnamon.**
 
@@ -77,7 +77,9 @@ This updates your Linux Mint packages and installs the newest release of this po
 
 **On 0.1.0 with Arch's own `pacman` installed?** Run the one-line installer above once. 0.1.0 cannot update itself on such a machine.
 
-`omarchy version` shows the Omarchy version and the version of this port, for example `4.6.3 (Mint port 0.2.0)`.
+**`Unknown Omarchy command` over SSH or in Cinnamon?** That is 0.2.0 or older. Run `omarchy update` inside Omarchy, or the one-line installer above, once.
+
+`omarchy version` shows the Omarchy version and the version of this port, for example `4.6.3 (Mint port 0.2.1)`.
 
 ---
 

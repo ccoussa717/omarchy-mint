@@ -1,0 +1,8 @@
+#!/bin/bash
+
+# /usr/local/bin/omarchy: the omarchy command for SSH and for other desktops.
+# Omarchy's own session already has both of these. Elsewhere neither the command
+# nor the helpers it calls would be found.
+export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
+[[ :$PATH: == *":$OMARCHY_PATH/bin:"* ]] || export PATH="$OMARCHY_PATH/bin:$PATH"
+exec "$OMARCHY_PATH/bin/omarchy" "$@"
